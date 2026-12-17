@@ -3,7 +3,7 @@ const {Modal,Notice,setIcon} = require('obsidian');
 const {Score} = require('./core');
 const {saveSong} = require('./songs');
 const {mountEditor} = require('./editor');
-const {gap,decorate,groups,groupColor,tint} = require('./appearance');
+const {typography,decorate,groups,groupColor,tint} = require('./appearance');
 const {palettePanel} = require('./palette');
 
 const pretty = s => s.replace('#','♯').replace('b','♭');
@@ -52,8 +52,7 @@ class Stage extends Modal {
     this.idx=0;
     this.root=this.contentEl;
     const d=plugin.data;
-    this.size=clamp(d.size,16,44,24);
-    this.rowGap=gap(d.rowGap);
+    Object.assign(this,typography(d));
     this.cols=[2,3,4,6,8].includes(d.cols)?d.cols:4;
     this.theme=themes.includes(d.theme)?d.theme:'auto';
     this.expanded=false;
@@ -138,7 +137,7 @@ class Stage extends Modal {
     return {path:this.track.song?.file.path,block:this.track.block};
   }
   paint(holder){
-    const prefs={...this.plugin.data,rowGap:this.rowGap};
+    const prefs={...this.plugin.data,...typography(this)};
     const pick=this.focusMode?null:section=>this.colors(section);
     Score.render(holder,this.block.source,{
       fontSize:this.size,columns:this.cols,expanded:this.expanded,
@@ -283,6 +282,7 @@ class Stage extends Modal {
       this.render(this.view.scrollTop);
     });
     palettePanel(panel,{prefs:this.plugin.data,sections:this.sections,selected,
+      editPart:section=>{this.hideSheet();this.edit(section.number-1);},
       preview:()=>{
         const paper=this.view.querySelector('.stc-paper');
         if (paper) this.paint(paper);
@@ -291,7 +291,7 @@ class Stage extends Modal {
   options(){
     const original=this.block?.key||'';
     const panel=this.sheet('Тональность и вид','options',()=>{
-      Object.assign(this.plugin.data,{size:this.size,cols:this.cols,theme:this.theme,rowGap:this.rowGap});
+      Object.assign(this.plugin.data,{...typography(this),cols:this.cols,theme:this.theme});
       this.plugin.persist();
       this.render(this.view.scrollTop);
     });
@@ -332,18 +332,24 @@ class Stage extends Modal {
       box(reset,'hint',this.set.kind==='single'?'Только для показа':'Только для этой песни в сете');
       button(reset,'Сбросить',null,()=>{setShift(0);trans.draw();preview();},'plain');
     }
-    stepper('Размер аккордов','Уменьшить аккорды','Увеличить аккорды',()=>this.size,16,44,n=>this.size=n,String);
-    stepper('Межстрочный интервал','Уменьшить интервал','Увеличить интервал',()=>this.rowGap,0,20,n=>this.rowGap=n,n=>n+' px');
+    const adjust=(field,label,what,min,max)=>{
+      const {caption}=stepper(label,'Уменьшить '+what,'Увеличить '+what,()=>this[field],min,max,
+        n=>this[field]=n,n=>n+' px');
+      caption.parentElement.classList.add('stc-type-option');
+    };
+    adjust('textSize','Размер текста','текст',10,36);
+    adjust('titleSize','Размер названий частей','названия частей',10,36);
+    adjust('size','Размер аккордов','аккорды',16,44);
+    adjust('rowGap','Межстрочный интервал','интервал',0,20);
     const sample=box(body,'spacing-preview');
     sample.setAttribute('aria-hidden','true');
     const showSpacing=()=>{
-      this.root.style.setProperty('--stc-preview-gap',this.rowGap+'px');
-      sample.style.setProperty('--stc-preview-cols',this.cols);
-      sample.replaceChildren();
-      for (const chords of [['Em','C','G','D','Em','C','G','D'].slice(0,this.cols),['Am','B7'].slice(0,this.cols-1)]){
-        const line=box(sample,'spacing-row');
-        for(const chord of chords) add(line,'span','spacing-note',chord);
-      }
+      const prefs={...this.plugin.data,...typography(this)};
+      const line=['Em','C','G','D','Em','C','G','D'].slice(0,this.cols);
+      const end=['Am','B7'].slice(0,this.cols-1);
+      const example=['[Куплет] Тише',line.join(' | '),end.join(' | ')].join('\n');
+      Score.render(sample,example,{fontSize:this.size,columns:this.cols,
+        decorate:score=>decorate(score,prefs,{path:'',block:0})});
     };
     showSpacing();
     const segments=(caption,choices,get,change)=>{
@@ -373,20 +379,28 @@ class Stage extends Modal {
       this.app.workspace.getLeaf('tab').openFile(file).catch(()=>new Notice('Заметку открыть не удалось.'));
     }
   }
-  edit(){
+  edit(initial){
     const t=this.track;
     if (!t.song || this.editing) return;
     const b=this.block;
     const pos=this.view.scrollTop;
     const back=()=>{this.firstEdit=false;this.editing=null;this.render(pos);};
     this.root.replaceChildren();
+    const originalKey=b?.key??t.song.note.key??'';
+    const prefs=this.plugin.data;
     this.editing=mountEditor(this.root,{
       source:b?.source||'',title:t.title+(t.song.note.blocks.length>1?' · '+b.label:''),
-      key:b?.key??t.song.note.key??'',keyLocked:t.block>0,
-      layout:{columns:this.cols,decorate:score=>decorate(score,this.plugin.data,this.chartContext)},
+      key:originalKey,keyLocked:t.block>0,
+      layout:{columns:this.cols,fontSize:this.size},
+      parts:{prefs,context:this.chartContext,initial},
       onCancel:()=>this.set.mode==='edit' && this.firstEdit ? this.shutdown() : back(),
-      onSave:async(source,key)=>{
-        await saveSong(this.app,t.song,t.block,source,key);
+      onSave:async(source,key,colors)=>{
+        if(source!==b?.source || key!==originalKey) await saveSong(this.app,t.song,t.block,source,key);
+        if(colors!==prefs.sectionColors){
+          if(colors) prefs.sectionColors=colors;
+          else delete prefs.sectionColors;
+          this.plugin.persist();
+        }
         for (const copy of this.set.tracks) if (copy.song===t.song) copy.error='';
         back();
         new Notice('Цифровка сохранена');

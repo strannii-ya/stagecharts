@@ -1,4 +1,4 @@
-/* Each pair is a background and a high-contrast ink for labels and endings. */
+/* Each pair is a soft title background and the ink for the whole section. */
 .stc-root {
   --sky-bg:#e1effc;   --sky-fg:#275a86;
   --rose-bg:#fbe4ed;  --rose-fg:#913d61;
@@ -33,21 +33,18 @@
 .stc-root [data-stc-color="leaf"]  {--wash:var(--leaf-bg);  --tone:var(--leaf-fg)}
 .stc-root [data-stc-color="mist"]  {--wash:var(--mist-bg);  --tone:var(--mist-fg)}
 
-/* Paint into the existing gutters; section colors never move the bar grid. */
+/* The shared score uses --ink for repeats and --accent for endings. Keep
+   separators neutral, and preserve the warning color for urgent cues. */
 .stc-root .sc-score > [data-stc-color] {
-  --accent:var(--tone); --muted:var(--section-muted); --warn:var(--section-warn);
-  position:relative; isolation:isolate;
+  --ink:var(--tone); --accent:var(--tone); --muted:var(--section-muted); --warn:var(--section-warn);
+  color:var(--tone);
 }
-.stc-root .sc-score > [data-stc-color]::before {
-  content:""; position:absolute; inset:-4px -6px; border-radius:8px;
-  z-index:-1; background:var(--wash); pointer-events:none;
-  -webkit-print-color-adjust:exact; print-color-adjust:exact;
+.stc-root .sc-score > [data-stc-color] .sc-cue:not(.sc-warning) {color:var(--tone)}
+.stc-root .sc-score > [data-stc-color] .sc-title,
+.stc-root .stc-color-sample[data-stc-color] .stc-color-part {
+  width:fit-content; max-width:100%; overflow-wrap:anywhere;
+  padding:.1em .45em; border:0; border-radius:.35em; background:var(--wash);
 }
-.stc-root .sc-score .sc-visit[data-stc-color]::before {inset-block:-1px}
-.stc-root .sc-score .sc-part+.sc-visit[data-stc-color] {border-top:0; padding-block:4px; margin-top:10px}
-.stc-root .sc-score .sc-visit[data-stc-color]+.sc-visit {margin-top:5px}
-.stc-root .sc-score .sc-visit[data-stc-color] .sc-title {color:var(--tone);padding-inline-start:0;border:0}
-.stc-root .sc-score .sc-visit[data-stc-color] .sc-title.stc-alert,
 .stc-root .sc-score .sc-title.stc-alert {color:var(--warn)}
 .stc-root .sc-score .sc-title[role="button"] {cursor:pointer; touch-action:manipulation}
 .stc-root .sc-score .sc-title[role="button"]:focus-visible {outline:2px solid currentColor;outline-offset:1px}
@@ -60,7 +57,7 @@
 .stc-root .stc-swatches {display:flex;align-items:center;padding-right:2px}
 .stc-root .stc-swatch {
   width:22px; height:22px; border-radius:50%; margin-left:-5px;
-  background:var(--wash,var(--paper)); border:2px solid var(--panel);
+  background:var(--tone,var(--paper)); border:2px solid var(--panel);
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone,var(--muted)) 24%,transparent);
 }
 .stc-root .stc-colors .stc-panel-h {margin-right:auto}
@@ -74,34 +71,40 @@
 .stc-root .stc-colors .stc-color-scope .stc-scope {flex:1}
 .stc-root .stc-color-copy {font-size:14px; color:var(--muted); margin:12px 0; line-height:1.35}
 .stc-root button.stc-color-row,.stc-root button.stc-color-tile,.stc-root .stc-color-sample {
-  color:var(--tone,var(--ink));background:var(--wash,var(--bg));
-  padding:12px; border-radius:10px; text-align:left;
+  color:var(--tone,var(--ink)); background:var(--paper);
+  border:1px solid var(--line); padding:12px; border-radius:10px; text-align:left;
 }
 .stc-root button.stc-color-row {
   display:flex; justify-content:space-between; width:100%; min-height:47px; margin-bottom:5px;
 }
-.stc-root .stc-color-row .stc-color-label {flex:1;overflow-wrap:anywhere; font-weight:650}
-.stc-root .stc-color-name {font-size:13px;font-weight:510}
+.stc-root .stc-color-row .stc-color-label {flex:1; min-width:0; overflow-wrap:anywhere; font-weight:650}
+.stc-root .stc-color-name {font-size:13px;font-weight:510;overflow-wrap:anywhere}
 .stc-root .stc-color-icon svg {display:block;width:17px;height:17px}
 .stc-root .stc-color-part {font-size:14px;font-weight:720;text-transform:uppercase;letter-spacing:.04em;overflow-wrap:anywhere}
 .stc-root .stc-color-bars {display:grid;grid-template-columns:repeat(4,1fr);margin-top:8px}
-.stc-root .stc-color-chord {display:block; text-align:center; font-size:21px; line-height:1.18; font-weight:650; color:var(--ink)}
+.stc-root .stc-color-chord {display:block; text-align:center; font-size:21px; line-height:1.18; font-weight:650; color:inherit}
 .stc-root .stc-color-chord+.stc-color-chord {border-inline-start:1px solid var(--section-muted)}
 .stc-root .stc-color-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .stc-root button.stc-color-tile {
   min-height:48px;justify-content:space-between; gap:3px; min-width:0;
-  padding-inline:10px; font-weight:630; font-size:14px;
+  padding-inline:10px; font-weight:630; font-size:14px; overflow-wrap:anywhere;
 }
-.stc-root .stc-color-grid .stc-color-icon {visibility:hidden}
-.stc-root .stc-color-grid .stc-color-tile[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--tone,var(--accent))}
-.stc-root .stc-color-grid [aria-pressed=true] .stc-color-icon {visibility:visible}
+.stc-root .stc-color-grid .stc-color-icon {
+  flex:none; padding:1px; border-radius:50%; color:var(--paper); background:var(--tone,var(--ink));
+}
+.stc-root .stc-color-grid .stc-color-tile[aria-pressed=true] {
+  border-color:currentColor; box-shadow:inset 0 0 0 1px currentColor;
+}
+.stc-root .stc-colors .stc-color-grid button.stc-color-tile:focus-visible {outline-offset:-5px}
+.stc-root .stc-color-grid [aria-pressed=false] .stc-color-icon svg {visibility:hidden}
+.stc-root .stc-color-grid .stc-unpainted[aria-pressed=false] .stc-color-icon {background:transparent}
 .stc-root button.stc-unpainted {grid-column:span 2}
 .stc-root button.stc-reset-color {width:100%;color:var(--accent); margin-top:6px}
 .stc-root button.stc-reset-color:disabled {opacity:.55}
 @media (hover:hover) {
   .stc-root .stc-colors button.stc-color-row:hover:enabled,
   .stc-root .stc-colors button.stc-color-tile:hover:enabled {
-    background:var(--wash,var(--bg)); color:var(--tone,var(--ink)); filter:brightness(.96);
+    background:var(--bg); color:var(--tone,var(--ink)); border-color:currentColor;
   }
   .stc-root .stc-colors button.stc-color-switch:hover:enabled {background:var(--muted)}
   .stc-root .stc-colors button.stc-color-switch[aria-checked=true]:hover:enabled {background:var(--accent)}
@@ -111,6 +114,5 @@
   .stc-root button.stc-color-tile {font-size:13px;padding-inline:7px}
 }
 @media print {
-  .stc-root .sc-score > [data-stc-color]::before {background:none}
-  .stc-root .sc-score > [data-stc-color] {--tone:#303030;--muted:#333;--warn:#7f2c12}
+  .stc-root .sc-score > [data-stc-color] {--tone:#303030;--wash:transparent;--muted:#333;--warn:#7f2c12}
 }

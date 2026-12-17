@@ -21,7 +21,7 @@
   function repeatEdit(s, bars, lo, hi, count) {
     const a = bars[lo].start, z = bars[hi].end;
     const left = before(s, a), right = after(s, z), middle = s.slice(a, z);
-    if (/\n\s*\[/.test(middle)) throw Error('Выберите такты одной части.');
+    if (middle.includes(NL) && globalThis.Score.sections(middle).length) throw Error('Выберите такты одной части.');
     if (/:\||\|:/.test(middle)) throw Error('Внутри уже есть реприза. Измените её в тексте.');
     const existing = group(s,bars,lo,hi);
     if (existing && !openSign.test(left)) return replace(s,z,z+existing[0].length,count?' x'+count:'');
@@ -148,7 +148,7 @@
       const n = bars.findIndex(b=>b.start === bar.start);
       if (n < 0) return;
       if (mode === 'repeat') {
-        if (/\n\s*\[/.test(src.slice(bars[Math.min(index,n)].start,bars[Math.max(index,n)].end)))
+        if (S.sections(src.slice(bars[Math.min(index,n)].start,bars[Math.max(index,n)].end)).length)
           return warn('Реприза должна быть внутри одной части.');
         last = n; syncCount();
       } else {

@@ -19,7 +19,22 @@ function symbol(el,icon){
   const span=element(el,'span','color-icon');setIcon(span,icon);
 }
 
-function palettePanel(panel,{prefs,sections,selected,preview}){
+function colorGrid(body,set){
+  const grid=element(body,'div','color-grid');
+  const choices=[];
+  for(const [id,label] of Object.entries(swatches)){
+    const option=control(grid,'color-tile',label,()=>set(id));
+    tint(option,id);
+    element(option,'span','tile-label',label);
+    symbol(option,'check');
+    if (id==='off') option.classList.add('stc-unpainted');
+    choices.push([option,id]);
+  }
+  return color=>{
+    for(const [b,id] of choices) b.setAttribute('aria-pressed',String(color===id));
+  };
+}
+function palettePanel(panel,{prefs,sections,selected,preview,editPart}){
   const heading=panel.querySelector('.stc-panel-h');
   const top=panel.querySelector('.stc-panel-top');
   const back=control(top,'color-back','Назад к списку частей',()=>list(true));
@@ -72,25 +87,21 @@ function palettePanel(panel,{prefs,sections,selected,preview}){
     element(sample,'div','color-part',caption(item));
     const measures=element(sample,'div','color-bars');
     for(const text of ['Em','C','G','D/F♯']) element(measures,'span','color-chord',text);
+    if(scope==='song' && editPart){
+      const edit=control(body,'edit-part','Изменить часть',()=>editPart(item));
+      symbol(edit,'pencil');
+      element(edit,'span','label','Изменить часть');
+    }
     const description=scope==='all'?'Для всех песен':'Только для этой части в песне';
     element(body,'div','color-copy',description);
-    const grid=element(body,'div','color-grid');
-    const choices=[];
-    for(const [id,label] of Object.entries(swatches)){
-      const option=control(grid,'color-tile',label,()=>set(id));
-      tint(option,id);
-      element(option,'span','tile-label',label);
-      symbol(option,'check');
-      if (id==='off') option.classList.add('stc-unpainted');
-      choices.push([option,id]);
-    }
+    const selectColor=colorGrid(body,set);
     const label=scope==='all'?'Вернуть стандартный цвет':'Как во всех песнях';
     const reset=control(body,'reset-color',label,()=>set(null));
     reset.textContent=label;
     function draw(){
       const color=current(item);
       tint(sample,color);
-      for(const [b,id] of choices) b.setAttribute('aria-pressed',String(color===id));
+      selectColor(color);
       reset.disabled=!Object.hasOwn((scope==='all'?prefs.partColors:prefs.sectionColors)||{},item.id);
     }
     function set(value){
@@ -102,4 +113,4 @@ function palettePanel(panel,{prefs,sections,selected,preview}){
   if(selected) picker(selected);
   else list();
 }
-module.exports={palettePanel};
+module.exports={palettePanel,colorGrid,element,control,symbol};

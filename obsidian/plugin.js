@@ -4,7 +4,7 @@ const {Score} = require('./core');
 const {isMarkdown,loadSet} = require('./songs');
 const {Stage} = require('./stage');
 const {parseNote}=require('./notation');
-const {decorate}=require('./appearance');
+const {decorate,typography}=require('./appearance');
 
 module.exports = class Stagecharts extends Plugin {
   async onload(){
@@ -78,7 +78,7 @@ module.exports = class Stagecharts extends Plugin {
       const paint=()=>{
         wrap.dataset.theme=this.data.theme||'auto';
         const columns=[2,3,4,6,8].includes(this.data.cols)?this.data.cols:4;
-        Score.render(host,source,{fontSize:22,columns,key:meta?.key||'',
+        Score.render(host,source,{fontSize:typography(this.data).size,columns,key:meta?.key||'',
           decorate:score=>decorate(score,this.data,context)});
       };
       paint();

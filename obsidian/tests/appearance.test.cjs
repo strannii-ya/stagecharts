@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {loadPlugin,modals,document,btn,click,notices}=require('./host.cjs');
-const {swatches,groupFor,sectionColor,chooseColor,gap}=require('../appearance');
+const {swatches,groupFor,sectionColor,chooseColor,gap,typography}=require('../appearance');
 const demo=['[Интро]','Am','[Verse 1]','Am | F | G | Am','G | C','[Припев]','C | G | Am | F','[Припев]','[Сигнал]','C | G'].join('\n');
 const file='~~~stagecharts\n'+demo+'\n~~~';
 const root=()=>modals.at(-1)?.contentEl;
@@ -13,6 +13,9 @@ const all=s=>root().querySelectorAll(s);
 const color=el=>el.getAttribute('data-stc-color');
 const colors=()=>all('.stc-paper .sc-part,.stc-paper .sc-visit').map(color);
 const rowGap=(el=find('.sc-score'))=>el.style.getPropertyValue('--sc-row-gap');
+const preview=()=>find('.stc-spacing-preview .sc-score');
+const metrics=score=>['fs','text-size','title-size','row-gap'].map(
+  key=>score.style.getPropertyValue('--sc-'+key));
 async function load(kind='song',data={}){
   const plugin=loadPlugin(process.env.PLUGIN_DIR);
   plugin.saved.push(data);
@@ -50,7 +53,7 @@ test('Russian and English headings group by musical section, including numbered 
   chooseColor(prefs,'song','1','invalid');assert.equal(sectionColor(prefs,section),'rose');
 });
 
-test('contrast of light and dark palette pairs, cues and accidentals',()=>{
+test('section ink and warnings remain legible on paper, title tags, editor selections and controls',()=>{
   const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
   function tokens(text){
     return Object.fromEntries([...text.matchAll(/--([\w-]+):\s*#([\da-f]{6});/ig)].map(m=>[m[1],m[2]]));
@@ -62,13 +65,18 @@ test('contrast of light and dark palette pairs, cues and accidentals',()=>{
   const sets=read('palette.css').split('.theme-dark');
   const schemes=read('stage.css').split('.theme-dark');
   for (let i=0;i<2;i++){
-    const t=tokens(sets[i]), ink=tokens(schemes[i]).ink;
-    for (const id of Object.keys(swatches).filter(id=>id!=='off')){
-      const bg=lum(t[id+'-bg']);
-      assert.notEqual(tokens(sets[1-i])[id+'-bg'],t[id+'-bg']);
-      for(const token of [ink,t[id+'-fg'],t['section-muted'],t['section-warn']]){
-        const fg=lum(token), ratio=(Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05);
-        assert.ok(ratio>=4.5,[i,id,token,ratio].join(' '));
+    const t=tokens(sets[i]), scheme=tokens(schemes[i]);
+    for (const id of Object.keys(swatches)){
+      const surfaces=[scheme.paper,scheme.panel,scheme.bg,scheme.soft];
+      const inks=id==='off' ? [scheme.ink,scheme.accent,scheme.muted,scheme.warn]
+        : [scheme.ink,t[id+'-fg'],t['section-muted'],t['section-warn']];
+      if(id!=='off'){
+        for(const suffix of ['-bg','-fg']) assert.notEqual(tokens(sets[1-i])[id+suffix],t[id+suffix]);
+        surfaces.push(t[id+'-bg']);
+      }
+      for (const surface of surfaces) for(const token of inks){
+        const bg=lum(surface), fg=lum(token), ratio=(Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05);
+        assert.ok(ratio>=4.5,[i,id,token,surface,ratio].join(' '));
       }
     }
   }
@@ -80,10 +88,14 @@ test('immediate row spacing preview, limits, persistent settings and both editor
   await click('Тональность и вид');
   for(let i=0;i<5;i++) await click('Уменьшить интервал');
   assert.equal(rowGap(),'0px');assert(btn('Уменьшить интервал').disabled);
-  assert.equal(root().style.getPropertyValue('--stc-preview-gap'),'0px');
+  assert.equal(rowGap(preview()),'0px');
   for(let i=0;i<20;i++) await click('Увеличить интервал');
   assert.equal(rowGap(),'20px');assert(btn('Увеличить интервал').disabled);
-  await click('3');await click('Тёмная');await click('Готово');await plugin.jobs;
+  assert.equal(rowGap(preview()),'20px');
+  await click('3');await click('Тёмная');
+  assert.deepEqual(preview().querySelectorAll('.sc-row').map(row=>row.children.length),[3,2]);
+  assert.equal(preview().querySelector('.sc-row').style.getPropertyValue('--sc-n'),'3');
+  await click('Готово');await plugin.jobs;
   const saved=plugin.saved.at(-1);
   assert.equal(saved.rowGap,20);
   assert.equal(saved.cols,3); assert.equal(saved.theme,'dark');
@@ -96,6 +108,48 @@ test('immediate row spacing preview, limits, persistent settings and both editor
   assert.equal(color(find('.sc-part')),'mint');
   await click('Текст');
   assert.equal(rowGap(),'20px');assert.equal(color(find('.sc-part')),'mint');
+  assert.equal(vault.writes.length+next.vault.writes.length,0);
+});
+
+test('typography validates old, malformed and out-of-range preferences independently',()=>{
+  assert.deepEqual(typography({size:31,rowGap:0}),{size:31,textSize:15,titleSize:14,rowGap:0});
+  assert.deepEqual(typography({size:100,textSize:-1,titleSize:50,rowGap:2}),
+    {size:44,textSize:10,titleSize:36,rowGap:2});
+  assert.deepEqual(typography({size:0,textSize:'24',titleSize:NaN}),
+    {size:16,textSize:15,titleSize:14,rowGap:5});
+});
+
+test('independent chord, cue and heading sizes reach the real preview, reading view and both editors',async()=>{
+  const {plugin,a,vault}=await load();
+  const inline=document.body.createDiv();
+  await plugin.fences.stagecharts(demo,inline,{sourcePath:a.path,addChild(){}});
+  const check=(...values)=>{
+    const sizes=values.map(n=>n+'px');
+    assert.deepEqual(metrics(find('.stc-paper .sc-score')),sizes);
+    assert.deepEqual(metrics(preview()),sizes);
+  };
+  await click('Тональность и вид');
+  assert(preview().querySelector('.sc-title'));
+  assert(preview().querySelector('.sc-cue'));
+  assert(preview().querySelector('.sc-chord'));
+  check(24,15,14,5);
+  await click('Увеличить аккорды');check(25,15,14,5);
+  await click('Уменьшить текст');check(25,14,14,5);
+  await click('Увеличить названия частей');check(25,14,15,5);
+  await click('Увеличить интервал');check(25,14,15,6);
+  await click('Тёмная');await click('6');check(25,14,15,6);
+  assert.equal(preview().querySelector('.sc-row').children.length,6);
+  await click('Готово');await plugin.jobs;
+  const saved=plugin.saved.at(-1), expected=['25px','14px','15px','6px'];
+  assert.deepEqual([saved.size,saved.textSize,saved.titleSize,saved.rowGap],[25,14,15,6]);
+  assert.deepEqual(metrics(inline.querySelector('.sc-score')),expected);
+  await click('Выйти');plugin.unload();
+  const next=await load('song',saved);
+  assert.deepEqual(metrics(find('.stc-paper .sc-score')),expected);
+  await click('Редактировать');
+  assert.deepEqual(metrics(find('.be-chart .sc-score')),expected);
+  await click('Текст');
+  assert.deepEqual(metrics(find('.stce-preview .sc-score')),expected);
   assert.equal(vault.writes.length+next.vault.writes.length,0);
 });
 

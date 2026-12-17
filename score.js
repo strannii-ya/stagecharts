@@ -60,13 +60,34 @@
   const barData = ({start,end,text}) => ({start,end,text});
   const newGroup = (times=1) => ({main:[],alts:[],times});
   const maxDepth = 40;
+  const headingRepeat = /^(?:[xх×]\s*(\d{1,2})|(\d{1,2})[xх×])(?=$|[\s.,])/i;
+  const aliasPattern = /^как\s+([^,·!]+)/i;
+  const key=s=>s.trim().toLowerCase().replace(/ё/g,'е');
   function heading(title, rest) {
     const parts = title.split(/\s*·\s*/);
     const name = parts.shift().trim();
     const suffix = [...parts,rest].filter(Boolean).join(' · ').trim();
-    const repeat = suffix.match(/^(?:[xх×]\s*(\d{1,2})|(\d{1,2})[xх×])(?=$|[\s.,])/i);
+    const repeat = suffix.match(headingRepeat);
     const cue = repeat ? suffix.slice(repeat[0].length).replace(/^[\s·,]+/,'') : suffix;
     return {name,cue,times:repeat ? count(repeat[1]||repeat[2]) : 1,ops:[],items:[]};
+  }
+  // Older chord sheets often use "Куплет:" instead of "[Куплет]".
+  // Only short, standalone music labels qualify. Leave lyrics and %t lines alone.
+  const partName=/^(?:(?:первый|второй|третий|четв[её]ртый|последний|финальный|last|final)\s+)?(?:интро|вступление|куплет|запев|пред[ -]?припев|пре[ -]?припев|припев|рефрен|проигрыш|перебивка|бридж|мост|соло|интерлюдия|кода|концовка|финал|аутро|модуляция|брейк|intro(?:duction)?|verse|pre[ -]?chorus|chorus|refrain|bridge|interlude|instrumental|solo|outro|ending|coda|break(?:down)?)(?![a-zа-яё])/i;
+  function plainHeading(line) {
+    if (line.length>150 || /[|[\]{}]/.test(line)) return null;
+    const colon=line.endsWith(':');
+    const body=colon?line.slice(0,-1).trimEnd():line;
+    if (body.includes(':') || !partName.test(body) || (!colon && special.test(body))) return null;
+    const tail=body.match(/(?:,\s*|\s+(?=как\s+))(.+)$/i);
+    const head=tail?body.slice(0,tail.index).trimEnd():body;
+    const marker=head.match(/\s+([xх×]\s*\d{1,2}|\d{1,2}[xх×])$/i);
+    const name=marker?head.slice(0,marker.index).trimEnd():head;
+    if (!colon && (!/^\s*\d{0,2}$/.test(name.replace(partName,'')) ||
+        (tail && !/^как\s+/i.test(tail[1])))) return null;
+    const part=heading(name,[marker?.[1],tail?.[1]].filter(Boolean).join(' '));
+    part.plain=true;
+    return part;
   }
   // Line endings affect layout and implicit xN limits, never the meaning of explicit repeat signs.
   function parse(source) {
@@ -86,8 +107,11 @@
       s = s.replace(/(?:^|\s)%[ct]$/i,'').trimEnd();
       if (!s) continue;
       const header = s.match(/^\[([^\]]+)\]\s*(.*)$/);
-      if (header && !forceNote) {
-        sec=heading(header[1],header[2]);
+      const plain=!header && !forceNote && plainHeading(s);
+      if (!forceNote && (header || plain)) {
+        sec=plain || heading(header[1],header[2]);
+        sec.start=offset+raw.indexOf(s);
+        sec.end=sec.start+s.length;
         sections.push(sec);
         brace=null;
         continue;
@@ -148,7 +172,6 @@
       if (!grouped || times>1) brace=null;
     }
     const defs = new Map();
-    const key=s=>s.trim().toLowerCase().replace(/ё/g,'е');
     for (const part of sections) {
       if (part.items.some(it=>it.type==='bar')) {
         part.root=compile(part);
@@ -158,12 +181,122 @@
           if (!defs.has(base)) defs.set(base,part);
         }
       } else {
-        const alias=part.cue.match(/^как\s+([^,·!]+)/i);
+        const alias=part.cue.match(aliasPattern);
         const ref=key(alias?alias[1]:part.name);
         part.ref=defs.get(ref)||defs.get(ref.replace(/\s+\d+$/,''));
       }
     }
     return {sections,bars};
+  }
+  // Use the same ordered set of headings as the compact chart, omitting its
+  // anonymous lead-in. Only the header itself is writable, never its bars.
+  const namedSections=source=>parse(source).sections.filter(sec=>sec.name);
+  const sectionData=({name,times,cue})=>({name,times,cue});
+  function writeHeading(raw,part,{name,times,cue}) {
+    if(part.plain){
+      // A color change never calls this writer. Retain the old heading syntax
+      // whenever it can represent all the new fields without ambiguity.
+      const sameSuffix=times===part.times && cue===part.cue;
+      const label=sameSuffix ? name+raw.slice(part.name.length) :
+        name+(times>1?' x'+times:'')+(cue?', '+cue:'')+(raw.endsWith(':')?':':'');
+      const check=plainHeading(label);
+      if (check?.name===name && check.times===times && check.cue===cue) return label;
+      return '['+name+']'+(times>1?' x'+times:'')+(cue?' '+cue:'');
+    }
+    const start=raw.indexOf(part.name,1);
+    raw=raw.slice(0,start)+name+raw.slice(start+part.name.length);
+    if (times===part.times && cue===part.cue) return raw;
+
+    // Both "[A · х 2 · cue]" and "[A] 2×, cue" are valid, as are mixed
+    // forms. Keep the original marker, separators and whitespace where possible.
+    const end=raw.indexOf(']'), dot=raw.indexOf('·');
+    let title=raw.slice(0,end), after=raw.slice(end+1);
+    const inside=dot>0 && dot<end && !!title.slice(dot+1).trim();
+    const field=inside?title.slice(dot+1):after;
+    const body=field.trim();
+    const token=body.match(headingRepeat)?.[0]||'';
+    const rest=body.slice(token.length);
+    const separator=token ? rest.match(/^[\s·,]*/)[0] : '';
+    let text=rest.slice(separator.length);
+    if (cue!==part.cue) {
+      if (inside && !text && after) after=cue ? after.match(/^\s*/)[0]+cue : '';
+      else {
+        text=cue;
+        if (inside) after='';
+      }
+    }
+    let marker=token;
+    if (times!==part.times) {
+      if (times===1) marker='';
+      else marker=token?token.replace(/\d+/,String(times)):'x'+times;
+    }
+    let join='';
+    if (marker && text && !text.startsWith('.')) join=separator || (inside?' · ':' ');
+    const value=marker+join+text;
+    const lead=field ? field.match(/^\s*/)[0] : ' ';
+    const trail=field.match(/\s*$/)[0];
+    if (inside) {
+      title=value ? title.slice(0,dot+1)+lead+value+trail : title.slice(0,dot).trimEnd()+trail;
+    } else after=value ? lead+value : '';
+    return title+']'+after;
+  }
+  function editSection(source,index,patch={}) {
+    const sections=namedSections(source);
+    if (!Number.isInteger(index) || !sections[index]) throw Error('Эта часть больше не найдена.');
+    if (!patch || typeof patch!=='object' || Array.isArray(patch)) throw Error('Проверьте параметры части.');
+    const part=sections[index];
+    const {name=part.name,times=part.times,cue=part.cue}=patch;
+    if (name===part.name && times===part.times && cue===part.cue) return source;
+    const invalid=s=>typeof s!=='string'||/[\x00-\x08\x0a-\x1f\x7f\u2028\u2029]/.test(s);
+    if (invalid(name) || !name.trim() || /[\[\]·]/.test(name)) throw Error('Введите название без скобок, знака «·» и переносов строки.');
+    if (!['string','number'].includes(typeof times) || !/^[1-9]\d?$/.test(String(times))) throw Error('Число проходов должно быть от 1 до 99.');
+    if (invalid(cue)) throw Error('Введите пометку в одну строку.');
+    const next={name:name.trim(),times:Number(times),cue:cue.trim()};
+    if (next.name===part.name && next.times===part.times && next.cue===part.cue) return source;
+
+    // A reference belongs to the actual definition resolved by the parser,
+    // not every definition that happens to have the same title.
+    const changes=new Map([[part,next]]);
+    if (part.root && next.name!==part.name) {
+      for (const sec of sections) {
+        if (sec.ref!==part) continue;
+        const alias=sec.cue.match(aliasPattern);
+        const target=alias?alias[1].trim():sec.name;
+        const updated=key(target)===key(part.name) ? next.name :
+          next.name.replace(/\s+\d+$/,'')+(target.match(/\s+\d+$/)?.[0]||'');
+        const data=sectionData(sec);
+        if (alias) {
+          const pos=alias[0].length-alias[1].length;
+          data.cue=sec.cue.slice(0,pos)+updated+sec.cue.slice(pos+target.length);
+        } else data.name=updated;
+        changes.set(sec,data);
+      }
+    }
+    let result='', pos=0;
+    for (const sec of sections) {
+      if (!changes.has(sec)) continue;
+      result+=source.slice(pos,sec.start)+writeHeading(source.slice(sec.start,sec.end),sec,changes.get(sec));
+      pos=sec.end;
+    }
+    result+=source.slice(pos);
+    const parsed=namedSections(result);
+    const ids=new Map(sections.map((sec,i)=>[sec,i]));
+    for (const [i,sec] of sections.entries()) {
+      const actual=parsed[i], wanted=changes.get(sec);
+      if (parsed.length!==sections.length || (wanted && (actual.name!==wanted.name || actual.times!==wanted.times || actual.cue!==wanted.cue))) {
+        throw Error('Проверьте название и пометку. В них есть служебные знаки цифровки.');
+      }
+      const expectedRef=sec.ref && parsed[ids.get(sec.ref)];
+      if (sec===part && sec.ref && actual.ref!==expectedRef && !aliasPattern.test(next.cue)) {
+        // Giving just a return its own label must not remove its music.
+        const cue='как '+sec.ref.name+(next.cue?', '+next.cue:'');
+        if (aliasPattern.test(cue)) return editSection(source,index,{...next,cue});
+      }
+      if ((sec!==part || sec.ref) && actual.ref!==expectedRef) {
+        throw Error('Это название изменит порядок повторов. Выберите другое.');
+      }
+    }
+    return result;
   }
   // Construct a nested repeat tree. The first volta is inside :|, later alternatives follow it.
   function compile(sec) {
@@ -255,8 +388,9 @@
         const repeats=sec.ref && sec.times>1?sec.times:root.times;
         items=linear(root,repeats);
         if (sec.ref) {
-          const range=sec.cue.match(/^(?:@)?(\d+)\s*[-–](\d+)?(?:\s|$)/);
-          const skip=sec.cue.match(/^-(\d+)(?:\s|$)/);
+          const cue=sec.cue.replace(aliasPattern,'').replace(/^[,·]\s*/,'');
+          const range=cue.match(/^(?:@)?(\d+)\s*[-–](\d+)?(?:\s|$)/);
+          const skip=cue.match(/^-(\d+)(?:\s|$)/);
           if (range||skip) {
             const from=range?+range[1]:+skip[1]+1,to=range?.[2]?+range[2]:Infinity;
             let i=0;
@@ -396,7 +530,8 @@
     return parsed.bars.map(barData);
   }
   globalThis.Score=Object.freeze({
-    render,transpose,normalizeKey,transposeKey,
+    render,transpose,normalizeKey,transposeKey,editSection,
+    sections:source=>namedSections(source).map(sectionData),
     bars:source=>parse(source).bars.map(barData),
     expand:source=>played(parse(source)).sections.flatMap(sec=>sec.items.filter(it=>it.type==='bar').map(it=>it.text))
   });

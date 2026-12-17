@@ -2,11 +2,15 @@
 
 const { Score, BarEditor } = require('./core');
 const { setIcon } = require('obsidian');
+const { openParts, decorateEditor } = require('./parts');
 
 // Edits live only in this modal. Persisting the correct block belongs to the caller.
-function mountEditor(host, { source = '', key = '', title, keyLocked = false, layout = {}, onSave, onCancel }) {
+function mountEditor(host, { source = '', key = '', title, keyLocked = false, layout = {}, parts, onSave, onCancel }) {
   const doc = host.ownerDocument;
-  let current = { source, key };
+  const initialColors=parts?.prefs.sectionColors;
+  let current = { source, key, sectionColors:initialColors };
+  let dismissParts;
+  if(parts) layout={...layout,decorate:score=>decorateEditor(score,parts,current.sectionColors,editPart)};
   let mode = 'bars', bars, input, preview, lastTyped = 0, busy = false, asking = false;
   const past = [], future = [];
   const positions = { bars: 0, text: 0 };
@@ -37,6 +41,13 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
   const exit = button(top, 'icon', 'Закрыть редактор', cancel, 'x');
   const name = add(top, 'strong', 'name', title || 'Цифровка');
   name.title = name.textContent;
+  const sections=parts && button(top,'parts','Части',()=>editPart());
+  if (sections) {
+    const icon=doc.createElement('span');
+    setIcon(icon,'palette');
+    sections.prepend(icon);
+    sections.title='Изменить части и их цвета';
+  }
   const save = button(top, 'save', 'Сохранить', submit);
 
   const toolbar = add(body, 'div', 'toolbar');
@@ -89,7 +100,7 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
   }
   function change(patch, typed = false) {
     const next = { ...current, ...patch };
-    if (current.source === next.source && current.key === next.key) return;
+    if (current.source === next.source && current.key === next.key && current.sectionColors===next.sectionColors) return;
     const now = Date.now();
     if (!typed || !lastTyped || now - lastTyped > 600) {
       past.push(current);
@@ -105,6 +116,22 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
   function rememberPosition() {
     const pane = input || work.querySelector('.be-chart');
     if (pane) positions[mode] = pane.scrollTop;
+  }
+  function editPart(index){
+    if (dismissParts || busy || asking || bars?.flush()===false) return;
+    rememberPosition();
+    const from=doc.activeElement;
+    body.inert=true;
+    dismissParts=openParts(root,parts,current,index,(patch,edited)=>{
+      dismissParts=null;
+      body.inert=false;
+      if(patch){
+        change(patch);
+        draw();
+        if (mode==='bars') work.querySelectorAll('.sc-title')[edited]?.scrollIntoView({block:'nearest'});
+      }
+      (from?.isConnected && body.contains(from)?from:sections).focus({preventScroll:true});
+    });
   }
   function restore(from, to) {
     if (bars?.flush() === false || !from.length) return;
@@ -173,17 +200,18 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
   }
   function cancel() {
     if (busy) return;
+    if (dismissParts) return dismissParts();
     if (asking) return resume();
     // A section title or unfinished chord can still be in the keyboard tray.
     const valid = bars?.flush() !== false;
-    if (valid && current.source === source && current.key === key) return onCancel();
+    if (valid && current.source === source && current.key === key && current.sectionColors===initialColors) return onCancel();
     asking = true;
     body.inert = true;
     overlay.hidden = false;
     stay.focus({ preventScroll: true });
   }
   async function submit() {
-    if (asking || busy || bars?.flush() === false) return;
+    if (asking || busy || dismissParts || bars?.flush() === false) return;
     if (!current.source.trim()) {
       error.textContent = 'Добавьте аккорды или пометку.';
       return;
@@ -192,7 +220,8 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
     save.textContent = 'Сохраняю…';
     error.textContent = '';
     try {
-      await onSave(current.source, current.key);
+      if(parts) await onSave(current.source, current.key, current.sectionColors);
+      else await onSave(current.source, current.key);
     } catch (e) {
       error.textContent = e?.message || 'Не удалось сохранить цифровку. Попробуйте ещё раз.';
     } finally {
@@ -201,7 +230,7 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
     }
   }
   root.addEventListener('keydown', e => {
-    if (e.isComposing || !(e.metaKey || e.ctrlKey) || asking) return;
+    if (e.isComposing || !(e.metaKey || e.ctrlKey) || asking || dismissParts) return;
     if (e.code === 'KeyS' || e.key === 'Enter') {
       e.preventDefault();
       e.stopPropagation();
@@ -209,6 +238,7 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
     }
   });
   draw();
+  if(Number.isInteger(parts?.initial)) editPart(parts.initial);
   return { cancel };
 }
 
