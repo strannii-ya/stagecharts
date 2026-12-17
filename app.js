@@ -61,7 +61,7 @@ function segments(items,active,change) {
 const main=$('#main'), side=$('#library'), dialog=$('#dialog'), filePicker=$('#files');
 const id=()=>crypto.randomUUID();
 const demo=[
-  {id:'sample1',title:'Вечерний рейс',artist:'Пример · 4/4 · 108 BPM',body:`[Интро]
+  {id:'sample1',title:'Пример 1',artist:'4/4 · 108 BPM',body:`[Интро]
 Em | C | G | D/F# x2
 
 [Куплет] x2
@@ -82,7 +82,7 @@ C | G/B | Am7 | B7
 [Припев] гитарное соло
 [Кода]
 Em | C | B7 | Em`},
-  {id:'sample2',title:'Синий час',artist:'Пример · 4/4 · 84 BPM',body:`[Интро] бас со второго круга
+  {id:'sample2',title:'Пример 2',artist:'4/4 · 84 BPM',body:`[Интро] бас со второго круга
 |: Dm7 | G7 | Cmaj7 | A7
 Dm7 | G7 | Cmaj7 | Cmaj7 :|
 
