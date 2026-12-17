@@ -1,0 +1,353 @@
+'use strict';
+const {Modal,Notice,setIcon} = require('obsidian');
+const {Score} = require('./core');
+const {saveSong} = require('./songs');
+const {mountEditor} = require('./editor');
+
+const pretty = s => s.replace('#','♯').replace('b','♭');
+const delta = n => n>0?'+'+n:String(n).replace('-','−');
+const clamp=(n,min,max,def)=>Number.isInteger(n)?Math.min(max,Math.max(min,n)):def;
+const themes=['auto','light','dark'];
+function add(parent,tag,cls,text) {
+  const el=parent.ownerDocument.createElement(tag);
+  if (cls) el.className='stc-'+cls;
+  if (text!==undefined) el.textContent=text;
+  parent.appendChild(el);return el;
+}
+const box=(parent,cls,text)=>add(parent,'div',cls,text);
+function button(parent,label,icon,action,style='',visible=false) {
+  const b=add(parent,'button','button');
+  b.type='button';
+  if (style) b.classList.add(...style.split(' ').map(k=>'stc-'+k));
+  b.setAttribute('aria-label',label);
+  b.title=label;
+  if (icon) setIcon(b,icon);
+  if (!icon || visible) add(b,'span','label',label);
+  b.onclick=action;
+  return b;
+}
+function touchNavigation(el,go) {
+  let start=null;
+  el.addEventListener('touchstart',e=>{
+    const t=e.touches[0];
+    start=e.touches.length===1 ? {x:t.clientX,y:t.clientY,time:Date.now(),top:el.scrollTop} : null;
+  },{passive:true});
+  el.addEventListener('touchmove',e=>{if(e.touches.length>1) start=null;},{passive:true});
+  el.addEventListener('touchcancel',()=>{start=null;});
+  el.addEventListener('touchend',e=>{
+    const p=start;start=null;
+    if (!p || Date.now()-p.time>800 || Math.abs(el.scrollTop-p.top)>10 || !e.changedTouches.length) return;
+    const dx=e.changedTouches[0].clientX-p.x,dy=e.changedTouches[0].clientY-p.y;
+    if (Math.abs(dx)>65 && Math.abs(dx)>1.65*Math.abs(dy)) go(dx<0?1:-1);
+  },{passive:true});
+}
+
+class Stage extends Modal {
+  constructor(plugin,set){
+    super(plugin.app);
+    this.plugin=plugin;
+    this.set=set;
+    this.idx=0;
+    this.root=this.contentEl;
+    this.doc=this.root.ownerDocument;
+    const d=plugin.data;
+    this.size=clamp(d.size,16,44,24);
+    this.cols=[2,3,4,6,8].includes(d.cols)?d.cols:4;
+    this.theme=themes.includes(d.theme)?d.theme:'auto';
+    this.expanded=false;
+    this.focusMode=false;
+    this.overlay=null;
+    this.editing=null;
+    this.done=false;
+    this.onVisibility=()=>this.keepAwake();
+    this.scope.register([], 'ArrowRight',event=>this.arrow(event,1));
+    this.scope.register([], 'ArrowLeft',event=>this.arrow(event,-1));
+    this.modalEl.classList.add('stc-modal');
+    this.containerEl.classList.add('stc-container');
+    this.root.classList.add('stc-root','stc-full');
+    this.modalEl.setAttribute('aria-label','Цифровки');
+  }
+  onOpen(){
+    this.root.dataset.theme=this.theme;
+    this.doc.addEventListener('visibilitychange',this.onVisibility);
+    this.keepAwake();
+    this.render();
+    const missing=this.set.tracks.filter(t=>t.error).length;
+    if (this.set.mode==='edit') {this.firstEdit=true;this.edit();}
+    else if (missing && this.set.tracks.length>1) this.queue();
+  }
+  async keepAwake(){
+    const api=this.doc.defaultView?.navigator?.wakeLock;
+    if (!api || this.waiting || this.done || this.doc.hidden || (this.lock && !this.lock.released)) return;
+    this.waiting=true;
+    try {
+      const lock=await api.request('screen');
+      if (this.done || this.doc.hidden) await lock.release();
+      else this.lock=lock;
+    } catch { /* Embedded iOS WebViews may not expose a usable screen lock. */ }
+    finally { this.waiting=false; }
+  }
+  close(){
+    if (this.editing) return this.editing.cancel();
+    if (this.overlay) return this.hideSheet();
+    if (this.focusMode) return this.setFocusMode(false);
+    this.shutdown();
+  }
+  shutdown(){
+    if (this.done) return;
+    this.done=true;super.close();
+  }
+  onClose(){
+    this.done=true;
+    this.doc.removeEventListener('visibilitychange',this.onVisibility);
+    if (this.lock) this.lock.release().catch(()=>{});
+    this.root.replaceChildren();
+    if (this.plugin.active===this) this.plugin.active=null;
+  }
+  arrow(e,step){
+    if(this.overlay || this.editing || e?.target?.matches?.('input,textarea,select')) return;
+    this.go(step);
+    return false;
+  }
+  get track(){return this.set.tracks[this.idx];}
+  get block(){return this.track.song?.note.blocks[this.track.block];}
+  shiftId(track=this.track){
+    return JSON.stringify([this.set.id,track.song?.file.path,track.block]);
+  }
+  shift(track=this.track){
+    return clamp(this.plugin.data.shifts?.[this.shiftId(track)],-12,12,0);
+  }
+  keyLabel(track=this.track){
+    const original=track.song?.note.blocks[track.block]?.key;
+    const shift=this.shift(track);
+    const key=pretty(Score.transposeKey(original,shift));
+    return [key,shift?delta(shift):''].filter(Boolean).join(' ');
+  }
+  go(step){
+    if(this.editing || this.overlay) return;
+    this.jump(this.idx+step);
+  }
+  jump(index){
+    if (index<0 || index>=this.set.tracks.length) return;
+    this.hideSheet(); this.idx=index; this.render();
+  }
+  render(scroll=0){
+    const t=this.track, n=this.set.tracks.length;
+    this.root.replaceChildren();
+    this.root.dataset.theme=this.theme;
+    const stage=this.main=box(this.root,'stage');
+    stage.classList.toggle('stc-focus',this.focusMode);
+    const header=box(stage,'header');
+    if (this.focusMode) button(header,'Показать управление','minimize',()=>this.setFocusMode(false));
+    else button(header,'Выйти','x',()=>this.close());
+    const label=box(header,'song-title');
+    label.setAttribute('aria-live','polite');
+    const parts=t.title.split(/\s+—\s+/);
+    if (parts.length>1) add(label,'span','artist',parts.shift());
+    add(label,'strong','song',parts.join(' — ')).title=t.title;
+    if (!this.focusMode && t.song) button(header,'Редактировать','pencil',()=>this.edit(),'edit-action');
+    if (!this.focusMode) {
+      const opt=button(header,'Тональность и вид','sliders-horizontal',()=>this.options(),'key');
+      if (this.keyLabel()) add(opt,'span','keytext',this.keyLabel());
+    } else if (this.keyLabel()) add(header,'span','keytext',this.keyLabel());
+    const view=this.view=box(stage,'reader');view.tabIndex=0;
+    if(n>1) touchNavigation(view,step=>this.go(step));
+    const score=box(view,'score');
+    if (t.song?.note.blocks.length>1) {
+      const title=this.block.label+' · '+(t.block+1)+'/'+t.song.note.blocks.length;
+      if (!this.focusMode) {
+        const choice=button(score,'Выбрать блок','layers',()=>this.variants(),'version');
+        add(choice,'span','label',title);
+      }
+      else box(score,'version-text',title);
+    }
+    if (t.error || !this.block?.source.trim()) {
+      const empty=box(score,'empty');
+      box(empty,'empty-h',t.error||'Пока нет аккордов');
+      if (t.song) button(empty,'Добавить цифровку','plus',()=>this.edit(),'primary',true);
+    } else {
+      const holder=box(score,'paper');
+      Score.render(holder,this.block.source,{
+        fontSize:this.size,columns:this.cols,expanded:this.expanded,
+        key:this.block.key,semitones:this.shift()
+      });
+      for (const title of holder.querySelectorAll('.sc-title')) {
+        if (/вход баса|стоп|модуляц|пауза|\bstop\b|!/i.test(title.textContent)) title.classList.add('stc-alert');
+      }
+    }
+    if (n>1 || !this.focusMode) {
+      const footer=box(stage,'footer');
+      if(n>1){
+        button(footer,'Предыдущая песня','chevron-left',()=>this.go(-1),'step').disabled=!this.idx;
+        const q=button(footer,'Сет-лист','list-music',()=>this.queue(),'queue');
+        add(q,'span','counter',(this.idx+1)+' / '+n);
+        const next=this.set.tracks[this.idx+1];
+        const name=add(q,'span','next',next?'Далее · '+next.title:'Конец сета');
+        name.title=next?.title||'Конец сета';
+        button(footer,'Следующая песня','chevron-right',()=>this.go(1),'step').disabled=!next;
+      } else {
+        button(footer,'Открыть заметку','file-text',()=>this.openSource(),'plain',true);
+        box(footer,'fill');
+      }
+      if (!this.focusMode) button(footer,'Скрыть управление','maximize',()=>this.setFocusMode(true),'maximize');
+    }
+    view.scrollTop=scroll;
+  }
+  setFocusMode(active){
+    const top=this.view.scrollTop;
+    this.focusMode=active;this.render(top);
+  }
+  sheet(title,kind,commit){
+    this.hideSheet();
+    this.returnFocus=this.doc.activeElement;
+    this.onSheetDone=commit;
+    const shadow=this.overlay=box(this.root,'shade');
+    shadow.onclick=e=>{if(e.target===shadow) this.hideSheet();};
+    this.main.inert=true;
+    const panel=box(shadow,'panel');
+    panel.classList.add('stc-'+kind);
+    panel.setAttribute('role','dialog'); panel.setAttribute('aria-label',title);
+    const top=box(panel,'panel-top');
+    add(top,'strong','panel-h',title);
+    button(top,'Готово',null,()=>this.hideSheet(),'done').focus({preventScroll:true});
+    return panel;
+  }
+  hideSheet(){
+    if (!this.overlay) return;
+    this.overlay.remove();this.overlay=null;
+    this.main.inert=false;
+    if(this.returnFocus?.isConnected) this.returnFocus.focus({preventScroll:true});
+    this.returnFocus=null;
+    const callback=this.onSheetDone;
+    this.onSheetDone=null;
+    if(callback) callback();
+  }
+  queue(){
+    const panel=this.sheet('Сет-лист','setlist');
+    box(panel,'subhead',this.set.title+' · '+this.set.tracks.length);
+    const missing=this.set.tracks.filter(t=>t.error).length;
+    if (missing) box(panel,'warning','Нет цифровок · '+missing+'. Проверьте отмеченные позиции до выхода на сцену.');
+    const input=add(panel,'input','filter');
+    input.type='search';input.placeholder='Найти песню или исполнителя';
+    input.setAttribute('aria-label','Найти песню или исполнителя');
+    const list=box(panel,'entries');
+    const rows=this.set.tracks.map((t,i)=>{
+      const b=button(list,t.title,null,()=>this.jump(i),'entry');
+      b.replaceChildren();
+      b.setAttribute('aria-current',String(i===this.idx));
+      add(b,'span','row-no',String(i+1).padStart(2,'0'));
+      const label=add(b,'span','track',t.title);
+      if (t.error) add(label,'span','warning',t.error);
+      if (this.keyLabel(t)) add(b,'span','track-key',this.keyLabel(t));
+      return b;
+    });
+    const nothing=box(list,'subhead','Совпадений нет');nothing.hidden=true;
+    input.oninput=()=>{
+      const query=input.value.toLowerCase().trim();
+      rows.forEach((r,i)=>r.hidden=!(this.set.tracks[i].title.toLowerCase().includes(query)||String(i+1)===query));
+      nothing.hidden=rows.some(r=>!r.hidden);
+    };
+    input.onkeydown=e=>{if(e.key==='Enter') rows.find(r=>!r.hidden)?.click();};
+    rows[this.idx].scrollIntoView({block:'nearest'});
+  }
+  variants(){
+    const panel=this.sheet('Блоки в заметке','variants');
+    const list=box(panel,'entries');
+    this.track.song.note.blocks.forEach((b,i)=>{
+      const btn=button(list,b.label,null,()=>{
+        this.hideSheet(); this.track.block=i; this.render();
+      },'entry');
+      btn.setAttribute('aria-current',String(i===this.track.block));
+      btn.replaceChildren();
+      add(btn,'span','row-no',String(i+1));
+      const label=add(btn,'span','track',b.label);
+      add(label,'span','sample',b.source.trim().split('\n').slice(0,2).join(' · '));
+      if(b.key) add(btn,'span','track-key',pretty(b.key));
+    });
+  }
+  options(){
+    const original=this.block?.key||'';
+    const panel=this.sheet('Тональность и вид','options',()=>{
+      Object.assign(this.plugin.data,{size:this.size,cols:this.cols,theme:this.theme});
+      this.plugin.persist();
+      this.render(this.view.scrollTop);
+    });
+    const body=box(panel,'options-body');
+    const preview=()=>{
+      const paper=this.view.querySelector('.stc-paper');
+      if (paper) Score.render(paper,this.block.source,{key:original,semitones:this.shift(),columns:this.cols,fontSize:this.size,expanded:this.expanded});
+      const title=this.main.querySelector('.stc-keytext');
+      if(title) title.textContent=this.keyLabel();
+      this.root.dataset.theme=this.theme;
+    };
+    const stepper=(label,lower,higher,get,min,max,change,display)=>{
+      const row=box(body,'option');
+      const caption=box(row,'option-label',label);
+      const ctrls=box(row,'adjust');
+      const update=step=>{change(get()+step);draw();preview();};
+      const left=button(ctrls,lower,'minus',()=>update(-1));
+      const value=add(ctrls,'strong','value');
+      const right=button(ctrls,higher,'plus',()=>update(1));
+      const draw=()=>{
+        const n=get();value.textContent=display(n);left.disabled=n<=min;right.disabled=n>=max;
+      };
+      draw();return {caption,draw};
+    };
+    if(this.block){
+      const setShift=n=>{
+        const data=this.plugin.data;
+        if (!data.shifts || typeof data.shifts!=='object' || Array.isArray(data.shifts)) data.shifts={};
+        if(n) data.shifts[this.shiftId()]=n;else delete data.shifts[this.shiftId()];
+        if (info) info.textContent=hint(n);
+      };
+      const hint=n=>original?'Исходная '+pretty(original)+' · '+delta(n)+' пт':delta(n)+' пт · задайте тональность в редакторе';
+      let info;
+      const trans=stepper('Транспозиция','Ниже на полтона','Выше на полтона',()=>this.shift(),-12,12,setShift,n=>pretty(Score.transposeKey(original,n))||delta(n));
+      info=add(trans.caption,'span','sample',hint(this.shift()));
+      const reset=box(body,'reset');
+      box(reset,'hint',this.set.kind==='single'?'Только для показа':'Только для этой песни в сете');
+      button(reset,'Сбросить',null,()=>{setShift(0);trans.draw();preview();},'plain');
+    }
+    stepper('Размер аккордов','Уменьшить аккорды','Увеличить аккорды',()=>this.size,16,44,n=>this.size=n,String);
+    const segments=(caption,choices,get,change)=>{
+      const row=box(body,'option');
+      box(row,'option-label',caption);
+      const strip=box(row,'choices');
+      const bs=choices.map(([value,name])=>button(strip,name,null,()=>{change(value);refresh();preview();}));
+      function refresh(){bs.forEach((b,i)=>b.setAttribute('aria-pressed',String(choices[i][0]===get())));}
+      refresh();
+    };
+    segments('Тактов в строке',[2,3,4,6,8].map(n=>[n,String(n)]),()=>this.cols,n=>this.cols=n);
+    segments('Повторы',[[false,'Знаки'],[true,'Развернуть']],()=>this.expanded,n=>this.expanded=n);
+    segments('Тема',[['auto','Авто'],['light','Светлая'],['dark','Тёмная']],()=>this.theme,n=>this.theme=n);
+    if (this.track.song) button(body,'Открыть заметку','file-text',()=>{this.hideSheet();this.openSource();},'source',true);
+  }
+  openSource(){
+    const file=this.track.song?.file;
+    if (!file) return;
+    this.shutdown();
+    if (file.path!==this.app.workspace.getActiveFile()?.path) {
+      this.app.workspace.getLeaf('tab').openFile(file).catch(()=>new Notice('Заметку открыть не удалось.'));
+    }
+  }
+  edit(){
+    const t=this.track;
+    if (!t.song || this.editing) return;
+    const b=this.block;
+    const pos=this.view.scrollTop;
+    const back=()=>{this.firstEdit=false;this.editing=null;this.render(pos);};
+    this.root.replaceChildren();
+    this.editing=mountEditor(this.root,{
+      source:b?.source||'',title:t.title+(t.song.note.blocks.length>1?' · '+b.label:''),
+      key:b?.key??t.song.note.key??'',keyLocked:t.block>0,
+      onCancel:()=>this.set.mode==='edit' && this.firstEdit ? this.shutdown() : back(),
+      onSave:async(source,key)=>{
+        await saveSong(this.app,t.song,t.block,source,key);
+        for (const copy of this.set.tracks) if (copy.song===t.song) copy.error='';
+        back();
+        new Notice('Цифровка сохранена');
+      }
+    });
+  }
+}
+module.exports={Stage};

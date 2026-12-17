@@ -1,6 +1,19 @@
 # Цифровки
 
-[Открыть веб-приложение](https://strannii-ya.github.io/stagecharts/)
+**[Плагин для Obsidian на Mac и iPhone](obsidian/README.md)**
+
+Сцена, сет-листы и визуальный редактор работают с Markdown-файлами в хранилище Obsidian. Для сборки из исходников нужен Node.js 20 или новее.
+
+```sh
+node obsidian/build.cjs
+node --test obsidian/tests/*.test.cjs tests/*.test.js
+```
+
+Готовую папку `obsidian/build/stagecharts` скопируйте в `.obsidian/plugins` своего хранилища. Команда `python3 obsidian/package.py` создаёт в `obsidian/build` ZIP с плагином, инструкцией и примерами.
+
+## Веб-версия
+
+Публикация GitHub Pages отключена. Ниже описана сохранённая в проекте автономная веб-версия.
 
 Концертные шпаргалки для телефона и компьютера. Песни и порядок выступления хранятся на устройстве. GitHub Pages раздаёт только статические файлы. Учётная запись не нужна.
 

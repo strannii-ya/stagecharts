@@ -1,0 +1,231 @@
+/* Both the sheet and the keyboard live in the modal, with independent scrolling. */
+.stc-root .stc-editor {
+  position:relative;
+  display:flex;
+  flex:1 1 auto;
+  width:100%;
+  min-width:0;
+  min-height:0;
+  color:var(--ink);
+  background:var(--paper);
+  container-type:size;
+  line-height:1.35;
+  font-size:15px;
+}
+.stc-root .stc-editor *,
+.stc-root .stc-editor *::before,
+.stc-root .stc-editor *::after {box-sizing:border-box}
+.stc-root .stc-editor .stce-body,
+.stc-root .stc-editor .stce-work,
+.stc-root .stc-editor .be-root,
+.stc-root .stc-editor .stce-left {
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  min-height:0;
+  flex:1 1 0;
+}
+.stc-root .stc-editor .stce-top,
+.stc-root .stc-editor .stce-toolbar {
+  display:flex;
+  align-items:center;
+  padding:6px clamp(6px, 2cqw, 22px);
+  gap:6px;
+  flex:0 0 auto;
+}
+.stc-root .stc-editor .stce-top {padding-bottom:2px}
+.stc-root .stc-editor .stce-name {
+  flex:1;
+  min-width:0;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  font-size:clamp(16px, 3.9cqw, 20px);
+  letter-spacing:-.02em;
+  font-weight:660;
+}
+.stc-root .stc-editor .stce-toolbar {border-bottom:1px solid var(--line);padding-bottom:9px;gap:3px}
+.stc-root .stc-editor :is(.stce-top, .stce-toolbar, .stce-keys, .stce-dialog) button,
+.stc-root .stc-editor select.stce-picker {
+  min-width:0;
+  height:40px;
+  min-height:0;
+  line-height:1.15;
+  margin:0;
+  font-size:14px;
+  font-weight:560;
+  color:var(--ink);
+  background:transparent;
+  border:0;
+  border-radius:10px;
+  padding:0 12px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  box-shadow:none;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+.stc-root .stc-editor button:disabled {opacity:.35;cursor:default}
+.stc-root .stc-editor :is(button, select, textarea):focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+.stc-root .stc-editor button.stce-icon {width:39px;flex-shrink:0;padding:0;color:var(--muted)}
+.stc-root .stc-editor button.stce-icon svg {width:20px;height:20px}
+.stc-root .stc-editor .stce-tabs {
+  display:flex;
+  align-items:center;
+  padding:3px;
+  margin-right:4px;
+  background:var(--soft);
+  border-radius:12px;
+  min-width:0;
+}
+.stc-root .stc-editor button.stce-tab {height:34px;color:var(--muted);border-radius:9px;flex:1}
+.stc-root .stc-editor button.stce-tab[aria-pressed=true] {
+  color:var(--accent);
+  background:var(--panel);
+  box-shadow:0 1px 4px rgb(0 0 0 / 8%);
+}
+.stc-root .stc-editor .stce-key {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-left:auto;
+  color:var(--muted);
+  font-size:14px;
+  min-width:0;
+}
+.stc-root .stc-editor select.stce-picker {
+  display:block;
+  color:var(--ink);
+  background:var(--panel);
+  border:1px solid var(--line);
+  font-size:16px;
+  width:87px;
+  padding:0 0 0 5px;
+  -webkit-appearance:menulist;
+  appearance:auto;
+}
+.stc-root .stc-editor .stce-error {
+  padding:7px 14px;
+  color:var(--warn);
+  background:var(--soft);
+  overflow-wrap:anywhere;
+  max-height:24%;
+  overflow:auto;
+  font-size:14px;
+}
+.stc-root .stc-editor .stce-error:empty {display:none}
+.stc-root .stc-editor .be-root {gap:4px;overflow:hidden}
+.stc-root .stc-editor .be-chart,
+.stc-root .stc-editor .stce-preview {
+  overflow:auto;
+  overscroll-behavior:contain;
+  flex:1 1 0;
+  min-height:0;
+  min-width:0;
+  padding:16px clamp(8px, 3cqw, 24px) 26px;
+}
+.stc-root .stc-editor .be-chart .sc-score {max-width:860px;margin:0 auto}
+.stc-root .stc-editor .sc-edit button.sc-bar {white-space:normal;scroll-margin:8px 0;height:auto}
+.stc-root .stc-editor .be-tray {
+  position:relative;
+  bottom:auto;
+  max-height:72%;
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding-bottom:10px;
+  flex:0 1 auto;
+}
+.stc-root .stc-editor .be-tray :is(button, input, select) {height:auto;white-space:normal;box-shadow:none}
+.stc-root .stc-editor .be-tray select {appearance:auto;-webkit-appearance:menulist}
+.stc-root .stc-editor :is(.stce-top, .stce-dialog) button.stce-save,
+.stc-root .stc-editor .be-tray button.be-primary {
+  background:var(--accent);
+  color:var(--accent-ink, var(--panel));
+  font-weight:650;
+}
+.stc-root .stc-editor .stce-panes {display:flex;flex:1 1 0;min-height:0;min-width:0}
+.stc-root .stc-editor .stce-preview {border-left:1px solid var(--line)}
+.stc-root .stc-editor .stce-left {padding:8px 10px 10px;gap:8px}
+.stc-root .stc-editor .stce-keys {display:grid;grid-template-columns:repeat(9, minmax(0, 1fr));gap:4px}
+.stc-root .stc-editor button.stce-token {padding:0;font-family:var(--font-monospace, monospace);background:var(--soft);border-radius:7px;font-size:15px}
+.stc-root .stc-editor textarea.stce-input {
+  flex:1 1 0;
+  width:100%;
+  min-height:0;
+  padding:12px;
+  color:var(--ink);
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:12px;
+  font:16px/1.55 var(--font-monospace, monospace);
+  resize:none;
+  box-shadow:none;
+  tab-size:4;
+  overscroll-behavior:contain;
+  user-select:text;
+  -webkit-user-select:text;
+}
+.stc-root .stc-editor .stce-overlay {
+  position:absolute;
+  inset:0;
+  z-index:8;
+  background:rgb(0 0 0 / 35%);
+  display:flex;
+  padding:12px;
+  overflow:auto;
+}
+.stc-root .stc-editor .stce-overlay[hidden] {display:none}
+.stc-root .stc-editor .stce-dialog {
+  margin:auto;
+  text-align:center;
+  background:var(--panel);
+  border:1px solid var(--line);
+  width:min(100%, 345px);
+  border-radius:18px;
+  padding:22px 18px 10px;
+  box-shadow:0 15px 60px rgb(0 0 0 / 18%);
+}
+.stc-root .stc-editor .stce-dialog strong {font-size:17px}
+.stc-root .stc-editor .stce-dialog p {margin:6px 0 18px;color:var(--muted)}
+.stc-root .stc-editor .stce-dialog button {width:100%;height:44px}
+.stc-root .stc-editor .stce-dialog button.stce-discard {color:var(--warn);margin-top:4px}
+@media (hover:hover) {
+  .stc-root .stc-editor button.stce-icon:not(:disabled):hover {background:var(--soft);color:var(--ink)}
+  .stc-root .stc-editor button.stce-tab:hover,
+  .stc-root .stc-editor button.stce-token:hover {color:var(--accent)}
+  .stc-root .stc-editor button.stce-save:hover {filter:brightness(1.08)}
+}
+@container (max-width:760px) {
+  .stc-root .stc-editor .stce-preview {display:none}
+}
+@container (max-width:560px) {
+  .stc-root .stc-editor .stce-key > span {display:none}
+}
+@container (max-width:360px) {
+  .stc-root .stc-editor button.stce-tab {padding-inline:6px}
+  .stc-root .stc-editor button.stce-icon {width:34px}
+  .stc-root .stc-editor .stce-tabs {margin-right:0}
+  .stc-root .stc-editor .stce-keys {gap:2px}
+  .stc-root .stc-editor button.stce-token {font-size:13px}
+  .stc-root .stc-editor .be-row > button {padding-inline:5px}
+}
+@container (max-height:500px) {
+  .stc-root .stc-editor .stce-top,
+  .stc-root .stc-editor .stce-toolbar {padding-block:2px}
+  .stc-root .stc-editor .stce-left {padding-block:4px;gap:4px}
+  .stc-root .stc-editor .stce-keys button {height:33px}
+}
+@container (min-width:680px) and (max-height:540px) {
+  .stc-root .stc-editor .be-root {flex-direction:row;gap:0}
+  .stc-root .stc-editor .be-tray {
+    flex:0 0 48%;
+    max-height:100%;
+    align-self:stretch;
+    align-content:start;
+    border-radius:0;
+    border:0;
+    border-left:1px solid var(--line);
+    --be-gap:5px;
+  }
+}

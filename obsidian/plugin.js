@@ -1,0 +1,86 @@
+'use strict';
+const {Plugin, Notice, setIcon} = require('obsidian');
+const {Score} = require('./core');
+const {isMarkdown,loadSet} = require('./songs');
+const {Stage} = require('./stage');
+
+module.exports = class Stagecharts extends Plugin {
+  async onload(){
+    this.data = (await this.loadData()) || {};
+    this.jobs = Promise.resolve();
+    this.active = null;
+    this.request = 0;
+    const current = (mode='open') => {
+      const file=this.app.workspace.getActiveFile();
+      const editor=this.app.workspace.activeEditor;
+      const line=editor?.file===file ? editor.editor?.getCursor()?.line : undefined;
+      return this.launch(mode==='folder'?file?.parent:file,mode,line);
+    };
+    this.addRibbonIcon('music','Цифровки · Открыть на сцене',()=>current());
+    this.addCommand({id:'open',name:'Открыть песню или сет-лист',icon:'music',callback:()=>current()});
+    this.addCommand({id:'folder',name:'Играть папку по порядку',icon:'list-music',callback:()=>current('folder')});
+    this.addCommand({id:'edit',name:'Создать или изменить цифровку',icon:'pencil',callback:()=>current('edit')});
+    this.registerEvent(this.app.workspace.on('file-menu',(menu,file)=>{
+      const folder = Array.isArray(file.children);
+      if (!folder && !isMarkdown(file)) return;
+      menu.addItem(item=>item.setIcon(folder?'list-music':'music')
+        .setTitle(folder?'Цифровки · Играть папку':'Цифровки · Открыть на сцене')
+        .onClick(()=>this.launch(file,folder?'folder':'open')));
+    }));
+    // Leave chords and chordsheet to the user's existing plug-ins.
+    this.registerMarkdownCodeBlockProcessor('stagecharts',(source,el,ctx)=>{
+      const wrap=el.ownerDocument.createElement('div');
+      wrap.className='stc-root stc-inline';
+      const host=el.ownerDocument.createElement('div');
+      const bar=el.ownerDocument.createElement('div');
+      bar.className='stc-inline-actions';
+      wrap.append(host,bar);el.appendChild(wrap);
+      const file=this.app.vault.getAbstractFileByPath(ctx.sourcePath);
+      const meta=file?this.app.metadataCache.getFileCache?.(file)?.frontmatter:null;
+      Score.render(host,source,{fontSize:22,columns:4,key:meta?.key||''});
+      for (const [icon,label,mode] of [['play','На сцену','single'],['pencil','Изменить','edit']]){
+        const b=el.ownerDocument.createElement('button');
+        b.type='button'; b.className='stc-button';
+        const sym=el.ownerDocument.createElement('span');
+        setIcon(sym,icon);b.append(sym,label);
+        b.onclick=async event=>{
+          event.stopPropagation();
+          const line=ctx.getSectionInfo(el)?.lineStart;
+          await this.launch(file,mode,line,source);
+        };
+        bar.appendChild(b);
+      }
+    });
+  }
+  async launch(file,mode='open',line,inlineSource){
+    if (this.active) return;
+    if (!file) return new Notice('Откройте заметку с песней или треклистом. Папку можно запустить через её меню.');
+    const request=++this.request;
+    try {
+      const set=await loadSet(this.app,file,mode,line);
+      if (request!==this.request) return;
+      if (inlineSource!==undefined) {
+        const t=set.tracks[0], blocks=t.song.note.blocks;
+        const matches=blocks.map((b,i)=>b.source.trim()===inlineSource.trim()?i:-1).filter(i=>i!==-1);
+        if (matches.length===1) t.block=matches[0];
+        else if (line===undefined || !matches.includes(t.block))
+          throw Error('Откройте редактор из заметки и выберите нужный блок.');
+      }
+      this.active=new Stage(this,set);
+      this.active.open();
+    } catch(error) {
+      if (this.active) this.active.shutdown();
+      new Notice('Цифровки · '+error.message,6500);
+    }
+  }
+  persist(){
+    const snapshot=JSON.parse(JSON.stringify(this.data));
+    this.jobs=this.jobs.then(()=>this.saveData(snapshot)).catch(()=>{
+      new Notice('Не удалось сохранить настройки «Цифровок». Заметки не затронуты.');
+    });
+  }
+  onunload(){
+    ++this.request;
+    this.active?.shutdown();
+  }
+};
