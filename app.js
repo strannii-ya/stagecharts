@@ -196,7 +196,7 @@ async function requestWake(){
   updateWake();
 }
 function updateWake(){
-  const x=$('#wake');if(x)x.textContent=lock?'Экран включён':'Без блокировки сна';
+  const x=$('#wake');if(x)x.textContent=lock?'Экран включён':'Экран может погаснуть';
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){requestWake();checkOffline()}});
 function startStage(){stage=true;paint();requestWake()}
@@ -301,7 +301,7 @@ function reader(){
     const prev=ib('Предыдущая песня','prev',()=>move(-1)), next=ib('Следующая песня','next',()=>move(1));
     prev.disabled=!position;next.disabled=position>=q.length-1;
     const label=box('next-label',el('small','',next.disabled?'Конец списка':'Далее'),el('strong','',q[position+1]?.title||''));
-    const open=btn('Список песен',null,stage?stageList:openLibrary,'queue-button');
+    const open=btn('Список песен',null,()=>stage||matchMedia('(min-width:821px)').matches?stageList():openLibrary(),'queue-button');
     open.replaceChildren(label,icon('list'));
     main.append(box('pager',prev,open,next));
   }
@@ -481,7 +481,7 @@ function drawEditor(){
       else Score.render(holder,d.body,{fontSize:d.size||23,columns:d.cols||4});
     }else{
       const input=el('textarea','source');
-      input.value=d.body;input.placeholder='[Куплет]\\nAm | F | C | G x2\\n\\n[Припев]'.replaceAll('\\n','\n');
+      input.value=d.body;input.placeholder='[Куплет]\nAm | F | C | G x2\n\n[Припев]';
       input.setAttribute('aria-label','Текст цифровки');
       input.autocapitalize='off';input.spellcheck=false;input.setAttribute('autocorrect','off');
       input.oninput=()=>{rememberBody(input.value);fit()};
@@ -669,10 +669,24 @@ async function checkOffline(){
     const timeout=setTimeout(()=>{ch.port1.close();ready=false;labelStatus()},4000);
     ch.port1.onmessage=({data})=>{
       clearTimeout(timeout);ch.port1.close();ready=!!data.ready;offlineVersion=data.version;labelStatus();
+      if(ready)repairStyles(2);
     };
     reg.active.postMessage('CHECK_OFFLINE',[ch.port2]);
   }catch{ready=false;labelStatus()}
 }
+// A transient failed stylesheet request must not leave the score as a column of notes.
+// Retry failed resources on load, then again using the complete offline cache.
+function repairStyles(attempt){
+  for(const link of document.querySelectorAll('link[rel="stylesheet"]')){
+    if(link.sheet?.cssRules?.length)continue;
+    const url=new URL(link.href);
+    if(Number(url.searchParams.get('retry'))>=attempt)continue;
+    url.searchParams.set('retry',String(attempt));
+    link.addEventListener('load',applyTheme,{once:true});
+    link.href=url.href;
+  }
+}
+window.addEventListener('load',()=>repairStyles(1),{once:true});
 async function start(){
   if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(checkOffline).catch(()=>labelStatus());
   try{db=await database();data=(await loadData())||data}
