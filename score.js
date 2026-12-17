@@ -502,7 +502,7 @@
         const title=node(block,'div','heading');
         node(title,'span','title',sec.name);
         if (!expanded && sec.times>1) node(title,'span','repeat','×'+sec.times);
-        note(title,sec.cue);
+        note(block,sec.cue);
       }
       let row=[];
       const flush=()=>{renderRow(block,row);row=[];};

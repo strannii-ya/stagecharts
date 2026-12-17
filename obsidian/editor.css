@@ -239,7 +239,7 @@
 .stc-root .stc-editor button.stce-parts svg {width:16px;height:16px;display:block}
 .stc-root .stc-editor .sc-score .sc-title[role="button"] {
   display:inline-flex; align-items:center; gap:.45em; min-height:32px;
-  padding-inline:.55em; line-height:1.28;
+  line-height:1.28;
 }
 .stc-root .stc-editor .stc-part-pencil {display:inline-flex; flex:none}
 .stc-root .stc-editor .stc-part-pencil svg {width:14px;height:14px;opacity:.85}

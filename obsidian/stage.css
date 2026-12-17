@@ -79,9 +79,7 @@
 }
 .stc-root .stc-song { font-size:clamp(17px,3.5vw,23px); font-weight:690; letter-spacing:-.026em; color:var(--ink) }
 .stc-root .stc-artist {color:var(--muted);font-size:13px;font-weight:500}
-.stc-root button.stc-key {gap:6px; background:var(--soft);color:var(--accent);padding-inline:12px}
-.stc-root .stc-keytext {font-size:17px; font-weight:690; letter-spacing:-.02em; color:var(--accent); padding-right:3px;white-space:nowrap}
-.stc-root button.stc-key .stc-keytext {padding-right:0}
+.stc-root button.stc-settings {width:42px; background:var(--soft); color:var(--accent)}
 .stc-root .stc-reader {
   flex:1 1 auto; min-height:0; overflow:auto;
   overscroll-behavior:contain; touch-action:pan-y pinch-zoom;
@@ -128,7 +126,6 @@
 .stc-root .stc-focus .stc-song-title {flex-direction:row;align-items:baseline;gap:7px}
 .stc-root .stc-focus .stc-artist {display:none}
 .stc-root .stc-focus .stc-song {font-size:17px}
-.stc-root .stc-focus .stc-keytext {padding-right:12px}
 .stc-root .stc-shade {
   position:absolute; inset:0; z-index:8; display:flex;
   align-items:center; justify-content:center; background:rgb(9 20 17 / .36);
@@ -198,8 +195,6 @@
   .stc-root .stc-panel.stc-setlist {width:100%;height:min(94%,760px)}
   .stc-root .stc-header,.stc-root .stc-footer {gap:1px}
   .stc-root .stc-score {padding-top:14px}
-  .stc-root button.stc-key {padding-inline:9px}
-  .stc-root button.stc-key:has(.stc-keytext) svg {display:none}
   .stc-root button.stc-queue {padding-inline:8px;gap:7px}
   .stc-root button.stc-queue svg {color:var(--accent)}
   .stc-root .stc-next {font-size:13px}

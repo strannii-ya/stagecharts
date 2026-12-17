@@ -160,10 +160,7 @@ class Stage extends Modal {
     if (parts.length>1) add(label,'span','artist',parts.shift());
     add(label,'strong','song',parts.join(' — ')).title=t.title;
     if (!this.focusMode && t.song) button(header,'Редактировать','pencil',()=>this.edit(),'edit-action');
-    if (!this.focusMode) {
-      const opt=button(header,'Тональность и вид','sliders-horizontal',()=>this.options(),'key');
-      if (this.keyLabel()) add(opt,'span','keytext',this.keyLabel());
-    } else if (this.keyLabel()) add(header,'span','keytext',this.keyLabel());
+    if (!this.focusMode) button(header,'Тональность и вид','settings',()=>this.options(),'settings');
     const view=this.view=box(stage,'reader');view.tabIndex=0;
     if(n>1) touchNavigation(view,step=>this.go(step));
     const score=box(view,'score');
@@ -300,8 +297,6 @@ class Stage extends Modal {
       const paper=this.view.querySelector('.stc-paper');
       if (paper) this.paint(paper);
       showSpacing();
-      const title=this.main.querySelector('.stc-keytext');
-      if(title) title.textContent=this.keyLabel();
       this.root.dataset.theme=this.theme;
     };
     const stepper=(label,lower,higher,get,min,max,change,display)=>{
@@ -326,7 +321,7 @@ class Stage extends Modal {
       };
       const hint=n=>original?'Исходная '+pretty(original)+' · '+delta(n)+' пт':delta(n)+' пт · задайте тональность в редакторе';
       let info;
-      const trans=stepper('Транспозиция','Ниже на полтона','Выше на полтона',()=>this.shift(),-12,12,setShift,n=>pretty(Score.transposeKey(original,n))||delta(n));
+      const trans=stepper(original?'Тональность':'Транспозиция','Ниже на полтона','Выше на полтона',()=>this.shift(),-12,12,setShift,n=>pretty(Score.transposeKey(original,n))||delta(n));
       info=add(trans.caption,'span','sample',hint(this.shift()));
       const reset=box(body,'reset');
       box(reset,'hint',this.set.kind==='single'?'Только для показа':'Только для этой песни в сете');

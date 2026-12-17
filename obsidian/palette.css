@@ -40,11 +40,21 @@
   color:var(--tone);
 }
 .stc-root .sc-score > [data-stc-color] .sc-cue:not(.sc-warning) {color:var(--tone)}
-.stc-root .sc-score > [data-stc-color] .sc-title,
-.stc-root .stc-color-sample[data-stc-color] .stc-color-part {
-  width:fit-content; max-width:100%; overflow-wrap:anywhere;
-  padding:.1em .45em; border:0; border-radius:.35em; background:var(--wash);
+/* Keep the repeat on the title band, even when the name wraps. */
+.stc-root .sc-score .sc-heading {
+  position:relative; flex-wrap:nowrap; font-size:var(--sc-title-size,14px);
 }
+.stc-root .sc-score .sc-heading .sc-title {min-width:0; overflow-wrap:anywhere}
+.stc-root .sc-score .sc-heading .sc-repeat {flex:none; white-space:nowrap}
+.stc-root .sc-score > [data-stc-color] > .sc-heading,
+.stc-root .stc-color-sample[data-stc-color] .stc-color-part {
+  width:100%; padding:.14em .5em; border-radius:.35em; background:var(--wash);
+}
+.stc-root .sc-score > [data-stc-color] .sc-title {border:0; padding-inline-start:0}
+.stc-root .sc-score > [data-stc-color] > .sc-heading + .sc-cue {
+  padding-inline-start:calc(.5 * var(--sc-title-size,14px));
+}
+.stc-root .sc-score .sc-title[role="button"]::after {content:"";position:absolute;inset:0}
 .stc-root .sc-score .sc-title.stc-alert {color:var(--warn)}
 .stc-root .sc-score .sc-title[role="button"] {cursor:pointer; touch-action:manipulation}
 .stc-root .sc-score .sc-title[role="button"]:focus-visible {outline:2px solid currentColor;outline-offset:1px}

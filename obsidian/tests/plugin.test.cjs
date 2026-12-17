@@ -187,6 +187,51 @@ full('left/right keys, scroll and touch navigation, focus mode, queue filter and
   assert(btn('Следующая песня').disabled);
   p.unload();assert(!top());
 });
+full('settings gear stays icon-only and the options panel tracks the transposed key',async()=>{
+  const {p}=await fixture('a');await ribbon(p);
+  function gear(){
+    const button=btn('Тональность и вид');
+    assert.equal(button,$('.stc-header .stc-settings'));
+    assert.equal(button.dataset.icon,'settings');
+    assert.equal(button.textContent,'');
+    assert.equal($('.stc-header').textContent,'Demo Alpha');
+    return button;
+  }
+  await click(gear());
+  assert.equal($('.stc-options .stc-value').textContent,'Em');
+  await click('Выше на полтона');
+  assert.equal($('.stc-options .stc-value').textContent,'Fm');
+  assert.match($('.stc-options .stc-sample').textContent,/Em.*\+1/);
+  await click('Готово');gear();
+  await click('Скрыть управление');
+  assert(!$('.stc-header .stc-settings'));assert(!$('.stc-header .stc-keytext'));
+  assert.equal($('.stc-header').textContent,'Demo Alpha');
+  await click('Показать управление');await click(gear());
+  assert.equal($('.stc-options .stc-value').textContent,'Fm');
+  p.unload();
+});
+full('section headings keep the repeat count on the title line and move cues below it',async()=>{
+  const {p,a}=await fixture('a');
+  a.text=demo.replace('[Verse] x2','[Verse] x2 тише').replace('!Стоп!','!Стоп!\n[Verse] x3 !Вместе!');
+  await ribbon(p);
+  function check(container){
+    for(const [selector,count,text] of [['.sc-part','×2','тише'],['.sc-visit','×3','Вместе']]){
+      const [heading,cue]=container.querySelector(selector).children;
+      assert(heading.matches('.sc-heading'));
+      assert.equal(heading.querySelector('.sc-title').textContent,'Verse');
+      assert.equal(heading.querySelector('.sc-repeat').textContent,count);
+      assert(!heading.querySelector('.sc-cue'));
+      assert(cue.matches('.sc-cue'));assert.equal(cue.textContent,text);
+    }
+    assert(container.querySelector('.sc-visit .sc-cue').matches('.sc-warning'));
+  }
+  check($('.stc-paper'));
+  await click('Тональность и вид');
+  assert($('.stc-spacing-preview .sc-part').children[1].matches('.sc-cue'));
+  await click('Готово');await click('Редактировать');check($('.be-chart'));
+  await click('Текст');check($('.stce-preview'));
+  p.unload();
+});
 full('stage options: expand repetitions, set columns and font size, reset transposition and persist',async()=>{
   const {p}=await fixture('a');await ribbon(p);
   const n=$$('.sc-bar').length;
