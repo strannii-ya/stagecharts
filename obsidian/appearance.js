@@ -1,5 +1,5 @@
 'use strict';
-const {applyChordFont}=require('./fonts');
+const {applyChordFont,validFont}=require('./fonts');
 
 // Identifiers are saved instead of literal CSS. Both themes use the same choices.
 const swatches=Object.freeze({
@@ -38,7 +38,7 @@ function lineTransparency(prefs,systemDark){
   const value=prefs.rowLineTransparency;
   if(Number.isFinite(value)) return Math.max(0,Math.min(100,Math.round(value)));
   // Match the old solid grays against the current paper once on upgrade.
-  if(prefs.rowLines!==true) return 100;
+  if(prefs.rowLines!==true) return prefs.rowLines===false?100:93;
   if(prefs.rowLineColor==='contrast') return 0;
   const dark=prefs.theme==='dark' || (prefs.theme!=='light' && systemDark);
   return prefs.rowLineColor==='dark' ? (dark?72:35) : (dark?24:79);
@@ -52,15 +52,27 @@ function applyRowLines(score,transparency){
     score.style.removeProperty('--stc-line-opacity');
   }
 }
-const chordAlign=value=>value==='left'?'left':'center';
-const gap=value=>Number.isInteger(value)?Math.min(20,Math.max(0,value)):5;
+const chordAlign=value=>value==='center'?'center':'left';
+const gap=value=>Number.isInteger(value)?Math.min(20,Math.max(0,value)):3;
 const size=(value,min,max,base)=>Number.isInteger(value)?Math.max(min,Math.min(value,max)):base;
 function typography(prefs){
   return {
-    size:size(prefs.size,16,44,24),
-    textSize:size(prefs.textSize,10,36,15),
+    size:size(prefs.size,16,44,25),
+    textSize:size(prefs.textSize,10,36,14),
     titleSize:size(prefs.titleSize,10,36,14),
     rowGap:gap(prefs.rowGap)
+  };
+}
+// Shared by the reader, inline charts, editor and the standard-view action.
+// Theme, repeat expansion, custom palettes and transpositions are independent.
+function viewSettings(prefs={},systemDark=false){
+  return {
+    ...typography(prefs),
+    chordFont:validFont(prefs.chordFont),
+    chordAlign:chordAlign(prefs.chordAlign),
+    cols:[2,3,4,6,8].includes(prefs.cols)?prefs.cols:4,
+    rowLineTransparency:lineTransparency(prefs,systemDark),
+    colorsEnabled:prefs.colorsEnabled!==false
   };
 }
 function groupColor(prefs,group){
@@ -108,4 +120,4 @@ function decorate(score,prefs,openSection){
     }
   });
 }
-module.exports={swatches,groups,groupFor,gap,typography,chordAlign,lineTransparency,applyRowLines,groupColor,chooseColor,tint,decorate};
+module.exports={viewSettings,swatches,groups,groupFor,gap,typography,chordAlign,lineTransparency,applyRowLines,groupColor,chooseColor,tint,decorate};

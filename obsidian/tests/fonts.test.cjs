@@ -31,14 +31,14 @@ test('font picker accepts only known choices and previews each change',()=>{
   const body=document.createElement('div'), score=document.createElement('div');
   const prefs={chordFont:'unknown'};
   applyChordFont(score,prefs);
-  assert.equal(font(score),'system');
+  assert.equal(font(score),'menlo');
   const changes=[];
   const select=fontPicker(body,prefs,()=>{
     applyChordFont(score,prefs);
     changes.push(font(score));
   });
   assert.equal(select.getAttribute('aria-label'),'Шрифт аккордов');
-  assert.equal(select.value,'system');
+  assert.equal(select.value,'menlo');
   const names=select.options.map(option=>option.value);
   assert.deepEqual(names,['system','avenir','georgia','menlo','din']);
   for(const name of names) selectFont(select,name);
@@ -50,10 +50,10 @@ test('font choice follows both previews and editors, reading view and full scree
   const inline=document.body.createDiv();
   await p.fences.stagecharts(source,inline,{sourcePath:file.path,addChild(){}});
   const sheet=()=>find('.stc-paper .sc-score');
-  assert.equal(font(sheet()),'system');
+  assert.equal(font(sheet()),'menlo');
   await click('Тональность и вид');
   const select=find('.stc-chord-font');
-  for(const name of ['avenir','georgia','din','system','menlo']){
+  for(const name of ['avenir','georgia','din','menlo','system']){
     selectFont(select,name);
     assert.equal(font(sheet()),name);
     assert.equal(font(find('.stc-spacing-preview .sc-score')),name);
@@ -63,19 +63,19 @@ test('font choice follows both previews and editors, reading view and full scree
   }
   await click('8');await click('Увеличить аккорды');await click('Готово');await p.jobs;
   const data=p.saved.at(-1);
-  assert.equal(data.chordFont,'menlo');
-  assert.equal(font(inline.querySelector('.sc-score')),'menlo');
+  assert.equal(data.chordFont,'system');
+  assert.equal(font(inline.querySelector('.sc-score')),'system');
   assert.equal(p.app.vault.writes.length,0);
   p.unload();
   const next=await open(data);
   await click('Скрыть управление');
-  assert.equal(font(sheet()),'menlo');
+  assert.equal(font(sheet()),'system');
   assert.equal(sheet().querySelector('.sc-row').style.getPropertyValue('--sc-n'),'8');
   await click('Показать управление');
   await click('Редактировать');
-  assert.equal(font(find('.be-chart .sc-score')),'menlo');
+  assert.equal(font(find('.be-chart .sc-score')),'system');
   await click('Текст');
-  assert.equal(font(find('.stce-preview .sc-score')),'menlo');
+  assert.equal(font(find('.stce-preview .sc-score')),'system');
   assert.equal(next.p.app.vault.writes.length,0);
 });
 

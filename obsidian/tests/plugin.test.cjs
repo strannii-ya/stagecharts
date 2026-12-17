@@ -241,7 +241,7 @@ full('stage options: expand repetitions, set columns and font size, reset transp
   await click('Тёмная');assert.equal(top().dataset.theme,'dark');
   await click('Развернуть');assert($$('.sc-bar').length>n);
   await click('2');await click('Увеличить аккорды');await click('Готово');await p.jobs;
-  assert.equal(p.saved.at(-1).size,25);assert.equal(p.saved.at(-1).theme,'dark');assert.equal(p.saved.at(-1).cols,2);assert.deepEqual(p.saved.at(-1).shifts,{});
+  assert.equal(p.saved.at(-1).size,26);assert.equal(p.saved.at(-1).theme,'dark');assert.equal(p.saved.at(-1).cols,2);assert.deepEqual(p.saved.at(-1).shifts,{});
   await click('Выйти');p.unload();
 });
 full('block selection and preserving other blocks after changes to a secondary arrangement',async()=>{

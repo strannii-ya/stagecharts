@@ -65,10 +65,13 @@
 .stc-root button.stc-button:focus-visible {outline:2px solid var(--accent);outline-offset:-1px}
 .stc-root button.stc-primary {background:var(--accent); color:var(--accent-ink); padding-inline:16px}
 .stc-root button:is(.stc-plain,.stc-done,.stc-edit-action) {color:var(--muted)}
-.stc-root .stc-stage {
+.stc-root .stc-stage, .stc-root .stc-pages, .stc-root .stc-page {
   display:flex; flex-direction:column; flex:1 1 0;
   min-height:0; min-width:0; overflow:hidden;
 }
+.stc-root .stc-pages {position:relative; isolation:isolate}
+.stc-root .stc-page {background:var(--paper)}
+.stc-root .stc-page[aria-hidden="true"] {position:absolute; inset:0; pointer-events:none}
 .stc-root :is(.stc-header,.stc-footer) {
   display:flex; align-items:center; gap:4px; min-width:0; flex-shrink:0;
   padding:6px max(6px,calc((100% - 1150px)/2));
@@ -123,7 +126,7 @@
   pointer-events:auto; background:var(--panel); box-shadow:0 1px 5px rgb(0 0 0 / .13);
 }
 .stc-root .sc-score .sc-heading :is(.sc-title,.sc-repeat) {font-size:var(--sc-title-size,14px)}
-.stc-root .sc-score .sc-cue {font-size:var(--sc-text-size,15px)}
+.stc-root .sc-score .sc-cue {font-size:var(--sc-text-size,14px)}
 .stc-root .stc-spacing-preview {
   margin:3px 0 12px; padding:11px 8px; background:var(--paper);
   border:1px solid var(--line); border-radius:12px;
@@ -131,8 +134,8 @@
 .stc-root .stc-options-body .stc-type-option {padding-block:5px}
 .stc-root .stc-options-body .stc-adjust .stc-value {min-width:55px; white-space:nowrap}
 .stc-root .stc-focus .stc-score {padding-top:4px}
-.stc-root .stc-focus .stc-song-title {flex-direction:row;align-items:baseline;gap:7px}
-.stc-root .stc-focus .stc-artist {display:none}
+.stc-root .stc-focus .stc-song-title {flex-flow:row wrap;align-items:baseline;gap:0 9px}
+.stc-root .stc-focus :is(.stc-artist,.stc-song) {min-width:0; max-width:100%}
 .stc-root .stc-focus .stc-song {font-size:17px}
 .stc-root .stc-shade {
   position:absolute; inset:0; z-index:8; display:flex;
@@ -186,6 +189,7 @@
 .stc-root .stc-adjust .stc-value {min-width:55px; font-size:19px; text-align:center; color:var(--accent); font-variant-numeric:tabular-nums}
 .stc-root .stc-choices button.stc-button {min-width:34px;min-height:38px; padding:6px 9px;font-size:14px; color:var(--muted)}
 .stc-root .stc-choices button[aria-pressed=true] {background:var(--panel); color:var(--accent);font-weight:660; box-shadow:0 1px 3px rgb(10 20 15 / .08)}
+.stc-root button.stc-reset-view {width:100%; color:var(--accent); margin:4px 0}
 .stc-root button.stc-source {width:100%;background:var(--soft);color:var(--accent);margin-top:4px}
 .stc-root.stc-inline {margin-block:1em; background:var(--paper); padding:16px; border-radius:15px;border:1px solid var(--line)}
 .stc-root .stc-inline-actions {margin-top:12px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:6px}

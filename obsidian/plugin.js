@@ -3,12 +3,12 @@ const {Plugin, Notice, setIcon, MarkdownRenderChild} = require('obsidian');
 const {Score} = require('./core');
 const {isMarkdown,loadSet} = require('./songs');
 const {Stage} = require('./stage');
-const {decorate,typography,lineTransparency}=require('./appearance');
+const {decorate,viewSettings}=require('./appearance');
 
 module.exports = class Stagecharts extends Plugin {
   async onload(){
     const saved=(await this.loadData()) || {};
-    this.data={...saved,rowLineTransparency:lineTransparency(saved,document.body.classList.contains('theme-dark'))};
+    this.data={...saved,...viewSettings(saved,document.body.classList.contains('theme-dark'))};
     delete this.data.rowLines;
     delete this.data.rowLineColor;
     this.jobs = Promise.resolve();
@@ -75,8 +75,7 @@ module.exports = class Stagecharts extends Plugin {
       const meta=file?this.app.metadataCache.getFileCache?.(file)?.frontmatter:null;
       const paint=()=>{
         wrap.dataset.theme=this.data.theme||'auto';
-        const columns=[2,3,4,6,8].includes(this.data.cols)?this.data.cols:4;
-        Score.render(host,source,{fontSize:typography(this.data).size,columns,key:meta?.key||'',
+        Score.render(host,source,{fontSize:this.data.size,columns:this.data.cols,key:meta?.key||'',
           decorate:score=>decorate(score,this.data)});
       };
       paint();

@@ -15,9 +15,9 @@ test('bar alignment previews and persists independently of line length and repea
   await p.fences.stagecharts(source,inline,{sourcePath:file.path,addChild(){}});
   const score=parent=>modals.at(-1).contentEl.querySelector(parent+' .sc-score');
   const align=el=>el.getAttribute('data-stc-align');
-  assert.equal(align(score('.stc-paper')),'center');
+  assert.equal(align(score('.stc-paper')),'left');
   await click('Тональность и вид');
-  for(const [label,value] of [['Слева','left'],['По центру','center'],['Слева','left']]){
+  for(const [label,value] of [['По центру','center'],['Слева','left'],['По центру','center']]){
     await click(label);
     assert.equal(btn(label).getAttribute('aria-pressed'),'true');
     assert.equal(align(score('.stc-spacing-preview')),value);
@@ -28,14 +28,14 @@ test('bar alignment previews and persists independently of line length and repea
     assert.equal(sheet.querySelector('.sc-end').textContent,'D');
   }
   await click('Готово');await p.jobs;
-  assert.equal(p.saved.at(-1).chordAlign,'left');
-  assert.equal(align(inline.querySelector('.sc-score')),'left');
+  assert.equal(p.saved.at(-1).chordAlign,'center');
+  assert.equal(align(inline.querySelector('.sc-score')),'center');
   await click('Выйти');await p.runCommand('open');
-  assert.equal(align(score('.stc-paper')),'left');
+  assert.equal(align(score('.stc-paper')),'center');
   await click('Редактировать');
-  assert.equal(align(score('.be-chart')),'left');
+  assert.equal(align(score('.be-chart')),'center');
   await click('Текст');
-  assert.equal(align(score('.stce-preview')),'left');
+  assert.equal(align(score('.stce-preview')),'center');
   assert.equal(file.text,text);
   assert.equal(p.app.vault.writes.length,0);
 });

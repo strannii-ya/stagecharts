@@ -46,7 +46,7 @@ test('Russian and English headings group by musical section, including numbered 
     for (const name of names) assert.equal(groupFor(name).color,value,name);
   assert.notEqual(groupFor('A1').id,groupFor('Verse').id);
   assert.equal(groupFor('A1').id,groupFor('A2').id);
-  assert.deepEqual([undefined,0,-1,'bad',6,100].map(gap),[5,0,0,5,6,20]);
+  assert.deepEqual([undefined,0,-1,'bad',6,100].map(gap),[3,0,0,3,6,20]);
   const prefs={};
   chooseColor(prefs,groupFor('Припев'),'leaf');
   assert.equal(groupColor(prefs,groupFor('Chorus 2')),'leaf');
@@ -88,9 +88,9 @@ test('section ink and warnings remain legible on paper, title tags, editor selec
 
 test('immediate row spacing preview, limits, persistent settings and both editors',async()=>{
   const {plugin,vault}=await load();
-  assert.equal(rowGap(),'5px');
+  assert.equal(rowGap(),'3px');
   await click('Тональность и вид');
-  for(let i=0;i<5;i++) await click('Уменьшить интервал');
+  for(let i=0;i<3;i++) await click('Уменьшить интервал');
   assert.equal(rowGap(),'0px');assert(btn('Уменьшить интервал').disabled);
   assert.equal(rowGap(preview()),'0px');
   for(let i=0;i<20;i++) await click('Увеличить интервал');
@@ -116,11 +116,11 @@ test('immediate row spacing preview, limits, persistent settings and both editor
 });
 
 test('typography validates old, malformed and out-of-range preferences independently',()=>{
-  assert.deepEqual(typography({size:31,rowGap:0}),{size:31,textSize:15,titleSize:14,rowGap:0});
+  assert.deepEqual(typography({size:31,rowGap:0}),{size:31,textSize:14,titleSize:14,rowGap:0});
   assert.deepEqual(typography({size:100,textSize:-1,titleSize:50,rowGap:2}),
     {size:44,textSize:10,titleSize:36,rowGap:2});
   assert.deepEqual(typography({size:0,textSize:'24',titleSize:NaN}),
-    {size:16,textSize:15,titleSize:14,rowGap:5});
+    {size:16,textSize:14,titleSize:14,rowGap:3});
 });
 
 test('independent chord, cue and heading sizes reach the real preview, reading view and both editors',async()=>{
@@ -136,16 +136,16 @@ test('independent chord, cue and heading sizes reach the real preview, reading v
   assert(preview().querySelector('.sc-title'));
   assert(preview().querySelector('.sc-cue'));
   assert(preview().querySelector('.sc-chord'));
-  check(24,15,14,5);
-  await click('Увеличить аккорды');check(25,15,14,5);
-  await click('Уменьшить текст');check(25,14,14,5);
-  await click('Увеличить названия частей');check(25,14,15,5);
-  await click('Увеличить интервал');check(25,14,15,6);
-  await click('Тёмная');await click('6');check(25,14,15,6);
+  check(25,14,14,3);
+  await click('Увеличить аккорды');check(26,14,14,3);
+  await click('Уменьшить текст');check(26,13,14,3);
+  await click('Увеличить названия частей');check(26,13,15,3);
+  await click('Увеличить интервал');check(26,13,15,4);
+  await click('Тёмная');await click('6');check(26,13,15,4);
   assert.equal(preview().querySelector('.sc-row').children.length,6);
   await click('Готово');await plugin.jobs;
-  const saved=plugin.saved.at(-1), expected=['25px','14px','15px','6px'];
-  assert.deepEqual([saved.size,saved.textSize,saved.titleSize,saved.rowGap],[25,14,15,6]);
+  const saved=plugin.saved.at(-1), expected=['26px','13px','15px','4px'];
+  assert.deepEqual([saved.size,saved.textSize,saved.titleSize,saved.rowGap],[26,13,15,4]);
   assert.deepEqual(metrics(inline.querySelector('.sc-score')),expected);
   await click('Выйти');plugin.unload();
   const next=await load('song',saved);
@@ -239,12 +239,12 @@ test('reading view refreshes without modifying other Markdown renderers, includi
   const {plugin,a}=await load();
   const el=document.body.createDiv();let child;
   await plugin.fences.stagecharts(demo,el,{sourcePath:a.path,getSectionInfo:()=>({lineStart:0,text:a.text}),addChild(c){child=c;}});
-  assert.equal(rowGap(el.querySelector('.sc-score')),'5px');
+  assert.equal(rowGap(el.querySelector('.sc-score')),'3px');
   await click('Тональность и вид');await click('Цвета частей');await click('Выбрать цвет · Интро');
   await click('Без цвета');await click('Готово');
   assert.equal(color(el.querySelector('.sc-part')),null);
   await click('Тональность и вид');await click('Увеличить интервал');await click('Светлая');await click('Готово');
-  assert.equal(rowGap(el.querySelector('.sc-score')),'6px');
+  assert.equal(rowGap(el.querySelector('.sc-score')),'4px');
   assert.equal(el.firstElementChild.dataset.theme,'light');
   child.unload();
   assert.equal(plugin.inlineCharts.size,0);

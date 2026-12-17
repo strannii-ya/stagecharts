@@ -23,7 +23,7 @@ function readHeader(lines) {
   if (end < 0) return {...header, invalid:true};
   header.end = end + 1;
   for (const line of lines.slice(1,end)) {
-    const m = /^(['"]?)(title|key|stagecharts-key)\1[ \t]*:[ \t]*/i.exec(line.raw);
+    const m = /^(['"]?)(title|artist|key|stagecharts-key)\1[ \t]*:[ \t]*/i.exec(line.raw);
     if (!m) continue;
     const name = m[2].toLowerCase();
     const value = line.raw.slice(m[0].length);
@@ -34,8 +34,8 @@ function readHeader(lines) {
       try { scalar = JSON.parse(token); } catch { scalar = undefined; }
     } else if (/^'.*'$/.test(token)) scalar = token.slice(1,-1).replace(/''/g, "'");
     else if (/^[|>&*!#\[{]/.test(token)) scalar = undefined;
-    if (name === 'title') {
-      if (typeof scalar === 'string') header.title = scalar.trim();
+    if (name === 'title' || name === 'artist') {
+      if (typeof scalar === 'string') header[name] = scalar.trim();
       continue;
     }
     const key = normalizeKey(scalar);
@@ -186,6 +186,7 @@ function parseNote(text, basename = '') {
   const title = header.title || basename.replace(/^\d{1,3}[.)]?\s+(?=\S)/,'').trim() || mainHeading || 'Без названия';
   const key = header.key ?? blocks[0]?.key ?? '';
   const note = {title, key, blocks, links};
+  if (header.artist) note.artist=header.artist;
   snapshots.set(note,{text, bom, eol, header, spans, key, incomplete:incomplete || !!state.close});
   return note;
 }

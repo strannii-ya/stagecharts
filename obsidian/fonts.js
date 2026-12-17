@@ -8,7 +8,7 @@ const fonts=new Map([
   ['menlo','Menlo'],
   ['din','DIN Condensed']
 ]);
-const validFont=value=>fonts.has(value)?value:'system';
+const validFont=value=>fonts.has(value)?value:'menlo';
 
 function applyChordFont(score,prefs){
   score.setAttribute('data-stc-font',validFont(prefs.chordFont));
@@ -76,4 +76,4 @@ function fitChords(score){
   win.requestAnimationFrame(()=>measureChords(score));
 }
 
-module.exports={fontPicker,applyChordFont,measureChords};
+module.exports={validFont,fontPicker,applyChordFont,measureChords};

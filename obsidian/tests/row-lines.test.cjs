@@ -42,9 +42,9 @@ function slide(value){
 test('one live transparency slider updates both charts in place without changing colors or spacing',async t=>{
   const p=await open(t,{partColors:{verse:'mint'},rowGap:0});
   await click('Тональность и вид');
-  assert.equal(Number(slider().value),100);
+  assert.equal(Number(slider().value),93);
   assert.notEqual(modals.at(-1).arrow({target:slider()},1),false);
-  checkLines(paper(),100);checkLines(preview(),100);
+  checkLines(paper(),93);checkLines(preview(),93);
   const labels=root().querySelectorAll('button').map(b=>b.getAttribute('aria-label')||'');
   assert.ok(!labels.some(label=>label==='Линии между строками'||label.startsWith('Цвет линии · ')));
   for(const value of [0,1,99,100,63]) slide(value);
@@ -67,7 +67,7 @@ test('automatic theme migration, valid zero and corrupted line settings',()=>{
   const old={theme:'auto',rowLines:true,rowLineColor:'light'};
   assert.ok(lineTransparency(old,false)>lineTransparency(old,true));
   assert.equal(lineTransparency({...old,rowLineTransparency:0},false),0);
-  for(const [rowLineTransparency,expected] of [[-5,0],[120,100],[64.1,64],[null,100],['10',100]]){
+  for(const [rowLineTransparency,expected] of [[-5,0],[120,100],[64.1,64],[null,93],['10',93]]){
     assert.equal(lineTransparency({rowLineTransparency},false),expected);
   }
 });

@@ -67,7 +67,7 @@
 .stc-root .sc-score[data-stc-lines] .sc-row + .sc-row {position:relative}
 .stc-root .sc-score[data-stc-lines] .sc-row + .sc-row::before {
   content:""; position:absolute; inset-inline:0; pointer-events:none;
-  top:min(-1px,calc((var(--sc-row-gap,5px) + 1px) / -2));
+  top:min(-1px,calc((var(--sc-row-gap,3px) + 1px) / -2));
   border-top:1px solid var(--stc-contrast-line); opacity:var(--stc-line-opacity);
 }
 .stc-root .stc-line-control {gap:0; padding:10px 0 0}
