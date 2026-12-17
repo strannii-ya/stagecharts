@@ -28,3 +28,14 @@ with zipfile.ZipFile(bundle, "r") as archive:
     for label, src in files.items():
         assert archive.read(f"{NAME}/{label}") == src.read_bytes()
 print(bundle)
+
+# Keep the update package one level deep. Copy its contents into the existing
+# plugin directory without replacing data.json or adding the example notes.
+update = OUTPUT / ("stagecharts-" + VERSION + ".zip")
+with zipfile.ZipFile(bundle, "r") as kit, zipfile.ZipFile(update, "w") as archive:
+    for label in files:
+        if label.startswith("stagecharts/"):
+            entry = zipfile.ZipInfo(label, date_time=(2026, 12, 17, 0, 0, 0))
+            entry.external_attr = 0o100644 << 16
+            archive.writestr(entry, kit.read(f"{NAME}/{label}"), compress_type=zipfile.ZIP_DEFLATED)
+print(update)

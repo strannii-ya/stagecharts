@@ -49,7 +49,6 @@ class Stage extends Modal {
     this.set=set;
     this.idx=0;
     this.root=this.contentEl;
-    this.doc=this.root.ownerDocument;
     const d=plugin.data;
     this.size=clamp(d.size,16,44,24);
     this.cols=[2,3,4,6,8].includes(d.cols)?d.cols:4;
@@ -69,7 +68,7 @@ class Stage extends Modal {
   }
   onOpen(){
     this.root.dataset.theme=this.theme;
-    this.doc.addEventListener('visibilitychange',this.onVisibility);
+    this.contentEl.ownerDocument.addEventListener('visibilitychange',this.onVisibility);
     this.keepAwake();
     this.render();
     const missing=this.set.tracks.filter(t=>t.error).length;
@@ -77,12 +76,13 @@ class Stage extends Modal {
     else if (missing && this.set.tracks.length>1) this.queue();
   }
   async keepAwake(){
-    const api=this.doc.defaultView?.navigator?.wakeLock;
-    if (!api || this.waiting || this.done || this.doc.hidden || (this.lock && !this.lock.released)) return;
+    const doc=this.contentEl.ownerDocument;
+    const api=doc.defaultView?.navigator?.wakeLock;
+    if (!api || this.waiting || this.done || doc.hidden || (this.lock && !this.lock.released)) return;
     this.waiting=true;
     try {
       const lock=await api.request('screen');
-      if (this.done || this.doc.hidden) await lock.release();
+      if (this.done || doc.hidden) await lock.release();
       else this.lock=lock;
     } catch { /* Embedded iOS WebViews may not expose a usable screen lock. */ }
     finally { this.waiting=false; }
@@ -99,7 +99,7 @@ class Stage extends Modal {
   }
   onClose(){
     this.done=true;
-    this.doc.removeEventListener('visibilitychange',this.onVisibility);
+    this.contentEl.ownerDocument.removeEventListener('visibilitychange',this.onVisibility);
     if (this.lock) this.lock.release().catch(()=>{});
     this.root.replaceChildren();
     if (this.plugin.active===this) this.plugin.active=null;
@@ -199,7 +199,7 @@ class Stage extends Modal {
   }
   sheet(title,kind,commit){
     this.hideSheet();
-    this.returnFocus=this.doc.activeElement;
+    this.returnFocus=this.contentEl.ownerDocument.activeElement;
     this.onSheetDone=commit;
     const shadow=this.overlay=box(this.root,'shade');
     shadow.onclick=e=>{if(e.target===shadow) this.hideSheet();};

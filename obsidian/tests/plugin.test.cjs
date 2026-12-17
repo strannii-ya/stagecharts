@@ -86,6 +86,20 @@ async function ribbon(p){
   assert(p.ribbons.length>0);await p.ribbons[0].cb({target:document.body});await wait();
   assert(top(),'No modal. Notices '+JSON.stringify(notices));if(process.env.DEBUG_QA)console.log('after ribbon',top().textContent.slice(0,150),buttons());
 }
+full('stage, folder and editor launch with the read-only Modal.doc in Obsidian',async()=>{
+  const {p}=await fixture('a');
+  for(const name of ['open','folder','edit']){
+    await p.runCommand(name);
+    assert.deepEqual(notices,[]);
+    const modal=modals.at(-1);
+    assert.equal(modal.doc,modal.contentEl.ownerDocument);
+    assert(!Object.hasOwn(modal,'doc'));
+    assert(name==='edit'?$('.stc-editor'):$('.stc-stage'));
+    modal.close();
+    assert.equal(modals.length,0);
+  }
+  p.unload();
+});
 full('plugin load: only Obsidian import, no global leaks, commands and independent stagecharts fence',async()=>{
   const {p}=await fixture('a');
   assert.equal(global.Score,undefined);assert.equal(global.BarEditor,undefined);
@@ -224,4 +238,36 @@ full('wake lock requested when available and released on plugin unload',async()=
   p.unload();await wait();assert.equal(releases,1);assert(!top());
   document.dispatchEvent({type:'visibilitychange'});await wait();assert.equal(requests,1);
  }finally{window.navigator=navigator}
+});
+
+full('direct Reading view buttons work when the ribbon is hidden',async()=>{
+  const {p,vault,a}=await fixture('a');
+  const list=vault.add('Show — Треклист.md','# Test\n\n'+set);
+  const process=(file,lineStart)=>{
+    const el=document.body.createDiv();
+    const ctx={sourcePath:file.path,getSectionInfo:()=>({text:file.text,lineStart})};
+    const original=el.createDiv('original');
+    original.textContent='keep this';
+    original.appendChild(document.createElement(file.text.includes('~~~')?'pre':'ol'));
+    for(let i=0;i<2;i++) for(const processor of p.processors) processor(el,ctx);
+    assert.equal(el.querySelector('.original').textContent,'keep this');
+    return el;
+  };
+  const song=process(a,6);
+  assert.equal(song.querySelectorAll('.stc-launch').length,1);
+  await click('На сцену',song);
+  assert.equal(first(),'Em');
+  await click('Выйти');
+  const setEl=process(list,2);
+  assert.equal(setEl.querySelectorAll('.stc-launch').length,1);
+  assert.equal(process(list,3).querySelector('.stc-launch'),null);
+  await click('Играть сет',setEl);
+  assert.equal($('.stc-counter').textContent,'1 / 3');
+  await click('Следующая песня');
+  assert.equal(first(),'G');
+  await click('Выйти');
+  assert.equal(process(vault.add('References.md',set),0).querySelector('.stc-launch'),null);
+  assert.equal(process(vault.add('Charts.md',chord2),3).querySelector('.stc-launch'),null);
+  assert.equal(vault.writes.length,0);
+  p.unload();
 });

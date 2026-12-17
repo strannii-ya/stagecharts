@@ -12,6 +12,8 @@ class Scope {
   key(key,event={}){let seen=false;for(const ref of this.listeners)if(ref.key===key){seen=true;ref.fn({key,preventDefault(){},stopPropagation(){},target:document.activeElement,...event})}return seen}
 }
 class Modal {
+  // Obsidian owns this getter. A plug-in must not assign to it.
+  get doc(){return this.containerEl.ownerDocument}
   scope = new Scope();
   constructor(app){
     this.app=app;

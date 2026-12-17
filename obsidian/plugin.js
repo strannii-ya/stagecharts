@@ -27,6 +27,37 @@ module.exports = class Stagecharts extends Plugin {
         .setTitle(folder?'Цифровки · Играть папку':'Цифровки · Открыть на сцене')
         .onClick(()=>this.launch(file,folder?'folder':'open')));
     }));
+    // Reading view can launch a legacy chart or a named set even if Ribbon is hidden.
+    // Leave the actual code block and its renderer (e.g. Chord Sheets) untouched.
+    this.registerMarkdownPostProcessor((el,ctx)=>{
+      if (!ctx.sourcePath || el.querySelector('.stc-launch, .stc-inline')) return;
+      const isList=/(?:сет|тр[еэ]к)[\s_–—-]*лист|(?:set|track)[\s_-]*list/i.test(ctx.sourcePath.split('/').pop());
+      // Skip ordinary prose before asking Obsidian for the full note text.
+      if (!el.querySelector('pre, .block-language-chords, .block-language-chord, .block-language-chordsheet, .block-language-chordsheets') &&
+          !(isList && el.querySelector('ol, ul'))) return;
+      const info=ctx.getSectionInfo?.(el);
+      if (!info || typeof info.text!=='string') return;
+      const line=info.lineStart;
+      const rows=info.text.split('\n');
+      const first=rows[line]||'';
+      const chart=/^\s*(?:\x60{3,}|~{3,})\s*(?:chords?|chordsheets?)(?:\s|$)/i.test(first);
+      const isLink=/^\s*(?:\d+[.)]|[-*+])\s+(?:\[\[|\[[^\]]+\]\((?!\w+:))/;
+      if (!chart && !(isList && isLink.test(first) && rows.findIndex(row=>isLink.test(row))===line)) return;
+      const file=this.app.vault.getAbstractFileByPath(ctx.sourcePath);
+      if (!isMarkdown(file)) return;
+      const b=el.ownerDocument.createElement('button');
+      b.type='button';
+      b.className='stc-launch';
+      const sym=el.ownerDocument.createElement('span');
+      setIcon(sym,chart?'music':'list-music');
+      b.append(sym,chart?'На сцену':'Играть сет');
+      b.onclick=event=>{
+        event.preventDefault();
+        event.stopPropagation();
+        return this.launch(file,chart?'single':'open',line);
+      };
+      el.prepend(b);
+    },1000);
     // Leave chords and chordsheet to the user's existing plug-ins.
     this.registerMarkdownCodeBlockProcessor('stagecharts',(source,el,ctx)=>{
       const wrap=el.ownerDocument.createElement('div');

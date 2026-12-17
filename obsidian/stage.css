@@ -198,3 +198,15 @@
   .stc-root .stc-panel-top {min-height:43px}
   .stc-root input.stc-filter {margin:4px 0}
 }
+
+/* Reading-view shortcuts work independently of Obsidian's optional ribbon. */
+button.stc-launch {
+  display:inline-flex; align-items:center; gap:7px; height:auto; min-height:36px;
+  padding:6px 12px; margin:4px 0 8px; border:0; border-radius:9px; box-shadow:none;
+  background:var(--background-modifier-hover); color:var(--text-accent);
+  font-size:var(--font-ui-small); font-weight:600; cursor:pointer; touch-action:manipulation;
+}
+button.stc-launch svg {display:block; width:17px; height:17px}
+button.stc-launch:hover {background:var(--background-modifier-active-hover); color:var(--text-accent-hover)}
+.is-mobile button.stc-launch {min-height:44px}
+@media print {button.stc-launch {display:none}}
