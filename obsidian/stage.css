@@ -110,6 +110,9 @@
 .stc-root button.stc-step {--icon-size:24px;min-width:48px;background:var(--soft);color:var(--accent)}
 .stc-root button.stc-queue {min-width:0;flex:1;justify-content:flex-start;gap:10px}
 .stc-root .stc-counter,.stc-root .stc-row-no {font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--accent);font-weight:650}
+.stc-root .stc-header .stc-counter {
+  flex:none; align-self:flex-start; margin-inline:6px; font-size:14px; line-height:20px;
+}
 .stc-root .stc-next {color:var(--muted);font-size:14px;font-weight:510}
 .stc-root .stc-focus .stc-header {padding-block:1px; border-color:transparent; padding-left:12px}
 .stc-root .stc-focus .stc-footer {border-color:transparent}

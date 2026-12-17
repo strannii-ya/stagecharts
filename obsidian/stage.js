@@ -124,7 +124,8 @@ class Stage extends Modal {
     this.idx=tracks.indexOf(current);
     this.set.tracks=tracks;
     // Leave the active arrangement, reader position and any open dialog intact.
-    if(!this.editing && !this.focusMode) this.drawFooter();
+    if(this.focusMode) this.updateHeaderCounter();
+    else if(!this.editing) this.drawFooter();
   }
   async keepAwake(){
     const doc=this.contentEl.ownerDocument;
@@ -282,8 +283,15 @@ class Stage extends Modal {
     const {artist,title}=trackHeading(t);
     if(artist) add(label,'span','artist',artist).title=artist;
     add(label,'strong','song',title).title=title;
-    if (!this.focusMode && t.song) button(header,'Редактировать','pencil',()=>this.edit(),'edit-action');
-    if (!this.focusMode) button(header,'Тональность и вид','settings',()=>this.options(),'settings');
+    if (this.focusMode) {
+      this.headerCounter=add(header,'span','counter');
+      this.headerCounter.setAttribute('role','status');
+      this.updateHeaderCounter();
+    } else {
+      this.headerCounter=null;
+      if (t.song) button(header,'Редактировать','pencil',()=>this.edit(),'edit-action');
+      button(header,'Тональность и вид','settings',()=>this.options(),'settings');
+    }
     const view=this.view=box(page,'reader');view.tabIndex=0;
     navigation(stage,view,this);
     const score=box(view,'score');
@@ -306,6 +314,11 @@ class Stage extends Modal {
     this.drawFooter();
     view.scrollTop=scroll;
   }
+  updateHeaderCounter(){
+    const position=this.idx+1, total=this.set.tracks.length;
+    this.headerCounter.textContent=position+'/'+total;
+    this.headerCounter.setAttribute('aria-label','Песня '+position+' из '+total);
+  }
   drawFooter(){
     const footer=this.footer, n=this.set.tracks.length;
     const minimal=this.focusMode && (this.set.kind==='single' || n===1);
@@ -314,7 +327,7 @@ class Stage extends Modal {
     if (!minimal && n>1){
       button(footer,'Предыдущая песня','chevron-left',()=>this.go(-1),'step').disabled=!this.idx;
       const q=button(footer,this.queueTitle,'list-music',()=>this.queue(),'queue');
-      add(q,'span','counter',(this.idx+1)+' / '+n);
+      if(!this.focusMode) add(q,'span','counter',(this.idx+1)+' / '+n);
       const next=this.set.tracks[this.idx+1];
       const end=this.set.kind==='set'?'Конец сета':'Конец папки';
       add(q,'span','next',next?'Далее · '+next.title:end).title=next?.title||end;

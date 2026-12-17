@@ -7,7 +7,7 @@ const {loadPlugin,modals,document,click,tick}=require('./host.cjs');
 
 const chart='~~~stagecharts\nEm | G\n~~~';
 const modal=()=>modals.at(-1);
-async function open(t,files){
+async function open(t,files,prepare){
   const plugin=loadPlugin(process.env.PLUGIN_DIR);
   const {vault,workspace}=plugin.app;
   const notes=files.map(([name,text=chart])=>vault.add('Live/'+name+'.md',text));
@@ -16,8 +16,16 @@ async function open(t,files){
     assert.equal(vault.writes.length,0);
     assert.deepEqual(notes.map(f=>f.text),files.map(([,text=chart])=>text));
   });
+  prepare?.(vault,notes);
   workspace.show(notes[0]);
   await plugin.onload();await plugin.runCommand('open');await tick();
+}
+function counters(top,bottom){
+  const root=modal().contentEl;
+  for(const [part,value] of [['header',top],['footer',bottom]]){
+    const items=root.querySelectorAll('.stc-'+part+' .stc-counter');
+    assert.deepEqual(items.map(el=>el.textContent),value?[value]:[]);
+  }
 }
 function check(artist,title){
   const header=modal().contentEl.querySelector('.stc-header');
@@ -62,4 +70,34 @@ test('separate artist and title fields work in focus mode with or without a repe
   ]);
   await click('Скрыть управление');check('The Band','One');
   modal().scope.key('ArrowRight');check('The Band','Two');
+});
+
+test('focus moves the counter to the header and counts repeated set-list entries separately',async t=>{
+  await open(t,[['Set','1. [[Song]]\n2. [[Other]]\n3. [[Song]]'],['Song'],['Other']]);
+  counters(null,'1 / 3');
+  await click('Скрыть управление');counters('1/3');
+  await click('Следующая песня');counters('2/3');
+  modal().scope.key('ArrowRight');counters('3/3');
+  await click('Показать управление');counters(null,'3 / 3');
+});
+
+test('the only song in a folder still shows its position in focus mode',async t=>{
+  await open(t,[['Only'],['Notes','No chart']]);
+  await click('Скрыть управление');counters('1/1');
+});
+
+test('a late folder scan updates the focus counter without resetting the reader',async t=>{
+  let release;
+  await open(t,[['02 Song'],['01 First'],['03 Last']],(vault,[,first])=>{
+    const read=vault.read.bind(vault);
+    vault.read=file=>file===first?new Promise(resolve=>{release=()=>resolve(read(file));}):read(file);
+  });
+  await click('Скрыть управление');counters('1/1');
+  const view=modal().view;view.scrollTop=135;
+  release();await tick();
+  counters('2/3');
+  assert.equal(modal().view,view);assert.equal(view.scrollTop,135);
+  view.dispatchEvent({type:'touchstart',touches:[{clientX:240,clientY:100}]});
+  view.dispatchEvent({type:'touchend',touches:[],changedTouches:[{clientX:60,clientY:100}]});
+  counters('3/3');
 });

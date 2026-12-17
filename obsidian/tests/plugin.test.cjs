@@ -205,7 +205,8 @@ full('settings gear stays icon-only and the options panel tracks the transposed 
   await click('Готово');gear();
   await click('Скрыть управление');
   assert(!$('.stc-header .stc-settings'));assert(!$('.stc-header .stc-keytext'));
-  assert.equal($('.stc-header').textContent,'Demo Alpha');
+  assert.equal($('.stc-header .stc-song-title').textContent,'Demo Alpha');
+  assert.equal($('.stc-header .stc-counter').textContent,'1/2');
   await click('Показать управление');await click(gear());
   assert.equal($('.stc-options .stc-value').textContent,'Fm');
   p.unload();

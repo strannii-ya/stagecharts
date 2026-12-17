@@ -58,6 +58,9 @@ test('fullscreen swipes slide the current scroll position out and the next chart
   swipe(old,-125);
   assert.equal(stage.idx,1);assert.equal(firstChord(stage),'Dm');
   const enter=checkSlide(stage,animations,old,1);
+  const counter=page=>page.querySelector('.stc-header .stc-counter').textContent;
+  assert.equal(counter(enter.page),'2/3');
+  assert.equal(counter(animations.find(a=>a.page.contains(old)).page),'1/3');
   assert.equal(old.scrollTop,367);
   enter.onfinish();
   assert(!old.isConnected);
@@ -66,6 +69,7 @@ test('fullscreen swipes slide the current scroll position out and the next chart
   swipe(second,125);
   assert.equal(stage.idx,0);assert.equal(firstChord(stage),'Am');
   const back=checkSlide(stage,animations,second,-1);
+  assert.equal(counter(back.page),'1/3');
   assert.equal(second.scrollTop,118);
   back.onfinish();
   assert(!second.isConnected);
