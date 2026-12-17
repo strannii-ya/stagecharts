@@ -3,8 +3,8 @@ const {Modal,Notice,setIcon} = require('obsidian');
 const {Score} = require('./core');
 const {saveSong} = require('./songs');
 const {mountEditor} = require('./editor');
-const {typography,chordAlign,rowLineColor,decorate,groups,groupColor,tint} = require('./appearance');
-const {palettePanel,rowLinePicker} = require('./palette');
+const {typography,chordAlign,applyRowLines,decorate,groups,groupColor,tint} = require('./appearance');
+const {palettePanel} = require('./palette');
 const {fontPicker} = require('./fonts');
 
 const pretty = s => s.replace('#','♯').replace('b','♭');
@@ -81,8 +81,7 @@ class Stage extends Modal {
     Object.assign(this,typography(d));
     this.chordFont=d.chordFont || 'system';
     this.chordAlign=chordAlign(d.chordAlign);
-    this.rowLines=d.rowLines===true;
-    this.rowLineColor=rowLineColor(d.rowLineColor);
+    this.rowLineTransparency=d.rowLineTransparency;
     this.suppressClickUntil=0;
     this.pageFrame=null;
     this.cols=[2,3,4,6,8].includes(d.cols)?d.cols:4;
@@ -207,7 +206,7 @@ class Stage extends Modal {
   }
   get appearance(){
     return {...typography(this),chordFont:this.chordFont,chordAlign:this.chordAlign,
-      rowLines:this.rowLines,rowLineColor:this.rowLineColor,cols:this.cols,theme:this.theme};
+      rowLineTransparency:this.rowLineTransparency,cols:this.cols,theme:this.theme};
   }
   paint(holder){
     const prefs={...this.plugin.data,...this.appearance};
@@ -412,7 +411,27 @@ class Stage extends Modal {
     adjust('size','Размер аккордов','аккорды',16,44);
     adjust('rowGap','Межстрочный интервал','интервал',0,20);
     fontPicker(body,this,preview);
-    rowLinePicker(body,this,preview);
+    const lines=add(body,'label','option');
+    lines.classList.add('stc-line-control');
+    const title='Прозрачность линий';
+    add(lines,'span','option-label',title);
+    const amount=add(lines,'span','line-value');
+    const slider=add(lines,'input','line-slider');
+    slider.type='range';slider.min='0';slider.max='100';slider.step='1';
+    slider.setAttribute('aria-label',title);
+    slider.value=String(this.rowLineTransparency);
+    const showAmount=()=>{
+      const percent=this.rowLineTransparency;
+      amount.textContent=percent===100?'100% · выкл.':percent+'%';
+      slider.setAttribute('aria-valuetext',percent===100?'100%, линии скрыты':percent+'%');
+    };
+    showAmount();
+    slider.oninput=()=>{
+      this.rowLineTransparency=Number(slider.value);
+      showAmount();
+      // Reuse both scores so dragging never rebuilds or measures the song.
+      for(const score of this.root.querySelectorAll('.sc-score')) applyRowLines(score,this.rowLineTransparency);
+    };
     const sample=box(body,'spacing-preview');
     sample.setAttribute('aria-hidden','true');
     const showSpacing=()=>{

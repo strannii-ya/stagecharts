@@ -34,8 +34,24 @@ function groupFor(name){
   return {id:'name/'+n,label:name,color:'off'};
 }
 const known=value=>typeof value==='string' && Object.hasOwn(swatches,value);
-const lineColors=Object.freeze({light:'Светло-серый',dark:'Тёмно-серый',contrast:'Чёрный / белый'});
-const rowLineColor=value=>typeof value==='string' && Object.hasOwn(lineColors,value)?value:'light';
+function lineTransparency(prefs,systemDark){
+  const value=prefs.rowLineTransparency;
+  if(Number.isFinite(value)) return Math.max(0,Math.min(100,Math.round(value)));
+  // Match the old solid grays against the current paper once on upgrade.
+  if(prefs.rowLines!==true) return 100;
+  if(prefs.rowLineColor==='contrast') return 0;
+  const dark=prefs.theme==='dark' || (prefs.theme!=='light' && systemDark);
+  return prefs.rowLineColor==='dark' ? (dark?72:35) : (dark?24:79);
+}
+function applyRowLines(score,transparency){
+  if(transparency<100) {
+    score.setAttribute('data-stc-lines','on');
+    score.style.setProperty('--stc-line-opacity',String((100-transparency)/100));
+  } else {
+    score.removeAttribute('data-stc-lines');
+    score.style.removeProperty('--stc-line-opacity');
+  }
+}
 const chordAlign=value=>value==='left'?'left':'center';
 const gap=value=>Number.isInteger(value)?Math.min(20,Math.max(0,value)):5;
 const size=(value,min,max,base)=>Number.isInteger(value)?Math.max(min,Math.min(value,max)):base;
@@ -81,8 +97,7 @@ function decorate(score,prefs,context,openSection,editing=false){
   applyChordFont(score,prefs);
   score.setAttribute('data-stc-align',chordAlign(prefs.chordAlign));
   score.style.setProperty('--sc-row-gap',rowGap+'px');
-  if(prefs.rowLines===true) score.setAttribute('data-stc-lines',rowLineColor(prefs.rowLineColor));
-  else score.removeAttribute('data-stc-lines');
+  applyRowLines(score,prefs.rowLineTransparency);
   score.style.setProperty('--sc-text-size',textSize+'px');
   score.style.setProperty('--sc-title-size',titleSize+'px');
   const titles=Array.from(score.querySelectorAll('.sc-title'));
@@ -106,4 +121,4 @@ function decorate(score,prefs,context,openSection,editing=false){
   });
   return sections;
 }
-module.exports={swatches,groups,groupFor,gap,typography,chordAlign,lineColors,rowLineColor,groupColor,sectionColor,chooseColor,tint,identifySections,decorate};
+module.exports={swatches,groups,groupFor,gap,typography,chordAlign,lineTransparency,applyRowLines,groupColor,sectionColor,chooseColor,tint,identifySections,decorate};

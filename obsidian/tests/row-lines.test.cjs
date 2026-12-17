@@ -1,12 +1,11 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {loadPlugin,modals,document,btn,click}=require('./host.cjs');
+const {loadPlugin,modals,document,click}=require('./host.cjs');
 
 const source='[Куплет]\nEm | C | G | D\nAm C | B7\n[Припев]\nF | C\nG | Am';
-const toggle='Линии между строками';
-const score=parent=>modals.at(-1).contentEl.querySelector(parent+' .sc-score');
-const lines=el=>el.getAttribute('data-stc-lines');
+const root=()=>modals.at(-1).contentEl;
+const score=parent=>root().querySelector(parent+' .sc-score');
 const paper=()=>score('.stc-paper');
 const preview=()=>score('.stc-spacing-preview');
 async function open(t,data={}){
@@ -18,75 +17,101 @@ async function open(t,data={}){
   await p.onload();await p.runCommand('open');
   return p;
 }
+function slider(){
+  const controls=root().querySelectorAll('input').filter(el=>(el.type||el.getAttribute('type'))==='range');
+  assert.equal(controls.length,1);
+  const el=controls[0];
+  assert.equal(el.getAttribute('aria-label'),'Прозрачность линий');
+  assert.deepEqual(['min','max','step'].map(k=>String(el[k]??el.getAttribute(k))),['0','100','1']);
+  return el;
+}
+function checkLines(el,value){
+  assert.equal(el.getAttribute('data-stc-lines'),value===100?null:'on');
+  if(value!==100){
+    const opacity=parseFloat(el.style.getPropertyValue('--stc-line-opacity'));
+    assert.ok(Math.abs(opacity-(100-value)/100)<1e-6);
+  }
+}
+function slide(value){
+  const page=paper(), sample=preview(), control=slider();
+  control.value=String(value);control.oninput();
+  assert.equal(paper(),page);assert.equal(preview(),sample);
+  checkLines(page,value);checkLines(sample,value);
+}
 
-test('row lines default off and preview independently of section colors and spacing',async t=>{
+test('one live transparency slider updates both charts in place without changing colors or spacing',async t=>{
   const p=await open(t,{partColors:{verse:'mint'},rowGap:0});
-  const check=color=>{
-    assert.equal(btn(toggle).getAttribute('aria-checked'),String(!!color));
-    assert.equal(lines(preview()),color);
-    assert.equal(lines(paper()),color);
+  await click('Тональность и вид');
+  assert.equal(Number(slider().value),100);
+  assert.notEqual(modals.at(-1).arrow({target:slider()},1),false);
+  checkLines(paper(),100);checkLines(preview(),100);
+  const labels=root().querySelectorAll('button').map(b=>b.getAttribute('aria-label')||'');
+  assert.ok(!labels.some(label=>label==='Линии между строками'||label.startsWith('Цвет линии · ')));
+  for(const value of [0,1,99,100,63]) slide(value);
+  assert.equal(p.saved.length,1,'dragging does not write settings on each step');
+  for(const theme of ['Тёмная','Светлая']){
+    await click(theme);
+    assert.equal(Number(slider().value),63);
+    checkLines(paper(),63);checkLines(preview(),63);
     assert.equal(paper().style.getPropertyValue('--sc-row-gap'),'0px');
     assert.deepEqual(paper().querySelectorAll('.sc-part').map(part=>part.getAttribute('data-stc-color')),['mint','rose']);
-  };
-  await click('Тональность и вид');
-  assert.equal(btn(toggle).getAttribute('role'),'switch');
-  check(null);
-  await click(toggle);check('light');
-  const palette=()=>modals.at(-1).contentEl.querySelectorAll('button')
-    .filter(b=>b.getAttribute('aria-label')?.startsWith('Цвет линии · '));
-  assert.equal(palette().length,3);
-  assert.equal(btn('Цвет линии · Светло-серый').getAttribute('aria-pressed'),'true');
-  for(const [color,label] of [['dark','Тёмно-серый'],['light','Светло-серый'],['contrast','Чёрный / белый']]){
-    const choice='Цвет линии · '+label;
-    await click(choice);
-    for(const theme of ['Светлая','Тёмная']){
-      await click(theme);check(color);
-      assert.deepEqual(palette().filter(b=>b.getAttribute('aria-pressed')==='true'),[btn(choice)]);
-    }
   }
   await click('Готово');await p.jobs;
-  assert.equal(p.saved.at(-1).rowLines,true);
-  assert.equal(p.saved.at(-1).rowLineColor,'contrast');
+  assert.equal(p.saved.at(-1).rowLineTransparency,63);
   assert.deepEqual(p.saved.at(-1).partColors,{verse:'mint'});
   assert.equal(p.app.vault.writes.length,0);
 });
 
-test('saved row lines work without section colors and remember their shade while disabled',async t=>{
-  const p=await open(t,{rowLines:true,rowLineColor:'dark',colorsEnabled:false});
+test('automatic theme migration, valid zero and corrupted line settings',()=>{
+  const {lineTransparency}=require('../appearance');
+  const old={theme:'auto',rowLines:true,rowLineColor:'light'};
+  assert.ok(lineTransparency(old,false)>lineTransparency(old,true));
+  assert.equal(lineTransparency({...old,rowLineTransparency:0},false),0);
+  for(const [rowLineTransparency,expected] of [[-5,0],[120,100],[64.1,64],[null,100],['10',100]]){
+    assert.equal(lineTransparency({rowLineTransparency},false),expected);
+  }
+});
+
+test('saved transparency works in the inline chart, full screen and both editors with section colors off',async t=>{
+  const p=await open(t,{rowLineTransparency:0,colorsEnabled:false});
   const inline=document.body.createDiv();
   await p.fences.stagecharts(source,inline,{sourcePath:'Song.md',addChild(){}});
-  assert.equal(lines(inline.querySelector('.sc-score')),'dark');
-  assert.equal(lines(paper()),'dark');
+  checkLines(inline.querySelector('.sc-score'),0);
+  checkLines(paper(),0);
   assert.equal(paper().querySelector('.sc-part').getAttribute('data-stc-color'),null);
-  await click('Скрыть управление');
-  assert.equal(lines(paper()),'dark');
-  await click('Показать управление');
-  await click('Тональность и вид');await click(toggle);
-  assert.equal(lines(preview()),null);
-  assert.equal(lines(paper()),null);
+  await click('Тональность и вид');slide(42);
   await click('Готово');await p.jobs;
-  assert.equal(p.saved.at(-1).rowLines,false);
-  assert.equal(p.saved.at(-1).rowLineColor,'dark');
-  assert.equal(lines(inline.querySelector('.sc-score')),null);
+  checkLines(inline.querySelector('.sc-score'),42);
   await click('Выйти');await p.runCommand('open');
-  assert.equal(lines(paper()),null);
-  await click('Тональность и вид');await click(toggle);
-  assert.equal(lines(preview()),'dark');
-  assert.equal(btn('Цвет линии · Тёмно-серый').getAttribute('aria-pressed'),'true');
-  await click('Готово');await p.jobs;
+  checkLines(paper(),42);
+  await click('Скрыть управление');
+  checkLines(paper(),42);
+  await click('Показать управление');
   await click('Редактировать');
-  assert.equal(lines(score('.be-chart')),'dark');
+  checkLines(score('.be-chart'),42);
   await click('Текст');
-  assert.equal(lines(score('.stce-preview')),'dark');
+  checkLines(score('.stce-preview'),42);
   assert.equal(p.app.vault.writes.length,0);
 });
 
-test('an unknown saved line color falls back to light gray',async t=>{
-  const p=await open(t,{rowLines:true,rowLineColor:'rose'});
-  assert.equal(lines(paper()),'light');
-  await click('Тональность и вид');
-  assert.equal(lines(preview()),'light');
-  assert.equal(btn('Цвет линии · Светло-серый').getAttribute('aria-pressed'),'true');
-  await click('Готово');await p.jobs;
-  assert.equal(p.saved.at(-1).rowLineColor,'light');
+test('legacy line settings migrate once and preserve the relative grays in each theme',async t=>{
+  async function migrate(theme,rowLines,rowLineColor){
+    const p=await open(t,{theme,rowLines,rowLineColor});
+    await click('Тональность и вид');
+    const value=Number(slider().value);
+    checkLines(paper(),value);checkLines(preview(),value);
+    await click('Готово');await p.jobs;
+    const saved=p.saved.at(-1);
+    assert.equal(saved.rowLineTransparency,value);
+    assert.ok(!('rowLines' in saved || 'rowLineColor' in saved));
+    await click('Выйти');
+    return value;
+  }
+  for(const theme of ['light','dark']){
+    assert.equal(await migrate(theme,false,'contrast'),100);
+    assert.equal(await migrate(theme,true,'contrast'),0);
+    const light=await migrate(theme,true,'light'),dark=await migrate(theme,true,'dark');
+    assert.ok(light>0 && light<100 && dark>0 && dark<100);
+    assert.ok(theme==='light'?light>dark:dark>light);
+  }
 });

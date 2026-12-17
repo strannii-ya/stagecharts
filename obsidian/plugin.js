@@ -4,11 +4,14 @@ const {Score} = require('./core');
 const {isMarkdown,loadSet} = require('./songs');
 const {Stage} = require('./stage');
 const {parseNote}=require('./notation');
-const {decorate,typography}=require('./appearance');
+const {decorate,typography,lineTransparency}=require('./appearance');
 
 module.exports = class Stagecharts extends Plugin {
   async onload(){
-    this.data = (await this.loadData()) || {};
+    const saved=(await this.loadData()) || {};
+    this.data={...saved,rowLineTransparency:lineTransparency(saved,document.body.classList.contains('theme-dark'))};
+    delete this.data.rowLines;
+    delete this.data.rowLineColor;
     this.jobs = Promise.resolve();
     this.active = null;
     this.request = 0;

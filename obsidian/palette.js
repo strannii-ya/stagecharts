@@ -1,6 +1,6 @@
 'use strict';
 
-const {groups,swatches,lineColors,tint,groupColor,sectionColor,chooseColor}=require('./appearance');
+const {groups,swatches,tint,groupColor,sectionColor,chooseColor}=require('./appearance');
 const {setIcon}=require('obsidian');
 
 function element(parent,tag,cls,label){
@@ -33,39 +33,6 @@ function colorGrid(body,set){
   return color=>{
     for(const [b,id] of choices) b.setAttribute('aria-pressed',String(color===id));
   };
-}
-function rowLinePicker(body,prefs,preview){
-  const row=element(body,'div','option');
-  const title='Линии между строками';
-  element(row,'span','option-label',title);
-  const toggle=control(row,'color-switch',title,()=>{
-    prefs.rowLines=!prefs.rowLines;
-    draw();preview();
-  });
-  toggle.setAttribute('role','switch');
-  const strip=element(row,'div','line-palette');
-  strip.setAttribute('role','group');
-  strip.setAttribute('aria-label','Цвет линии');
-  const label=element(strip,'span','option-label','Цвет линии');
-  const hint=element(label,'span','sample');
-  const choices=[];
-  for(const [id,name] of Object.entries(lineColors)){
-    const b=control(strip,'line-chip','Цвет линии · '+name,()=>{
-      prefs.rowLineColor=id;
-      draw();preview();
-    });
-    b.title=name;
-    b.setAttribute('data-stc-lines',id);
-    symbol(b,'check');
-    choices.push([b,id]);
-  }
-  function draw(){
-    toggle.setAttribute('aria-checked',String(prefs.rowLines));
-    strip.hidden=!prefs.rowLines;
-    hint.textContent=lineColors[prefs.rowLineColor];
-    for(const [b,id] of choices) b.setAttribute('aria-pressed',String(id===prefs.rowLineColor));
-  }
-  draw();
 }
 function palettePanel(panel,{prefs,sections,selected,preview,editPart}){
   const heading=panel.querySelector('.stc-panel-h');
@@ -146,4 +113,4 @@ function palettePanel(panel,{prefs,sections,selected,preview,editPart}){
   if(selected) picker(selected);
   else list();
 }
-module.exports={palettePanel,rowLinePicker,colorGrid,element,control,symbol};
+module.exports={palettePanel,colorGrid,element,control,symbol};
