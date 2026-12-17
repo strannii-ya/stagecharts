@@ -1,8 +1,10 @@
 'use strict';
-const {Plugin, Notice, setIcon} = require('obsidian');
+const {Plugin, Notice, setIcon, MarkdownRenderChild} = require('obsidian');
 const {Score} = require('./core');
 const {isMarkdown,loadSet} = require('./songs');
 const {Stage} = require('./stage');
+const {parseNote}=require('./notation');
+const {decorate}=require('./appearance');
 
 module.exports = class Stagecharts extends Plugin {
   async onload(){
@@ -10,6 +12,7 @@ module.exports = class Stagecharts extends Plugin {
     this.jobs = Promise.resolve();
     this.active = null;
     this.request = 0;
+    this.inlineCharts=new Set();
     const current = (mode='open') => {
       const file=this.app.workspace.getActiveFile();
       const editor=this.app.workspace.activeEditor;
@@ -68,7 +71,23 @@ module.exports = class Stagecharts extends Plugin {
       wrap.append(host,bar);el.appendChild(wrap);
       const file=this.app.vault.getAbstractFileByPath(ctx.sourcePath);
       const meta=file?this.app.metadataCache.getFileCache?.(file)?.frontmatter:null;
-      Score.render(host,source,{fontSize:22,columns:4,key:meta?.key||''});
+      const info=ctx.getSectionInfo?.(el);
+      const blocks=info?.text?parseNote(info.text).blocks:[];
+      const index=blocks.findIndex(b=>b.line===info?.lineStart);
+      const context={path:ctx.sourcePath,block:index>=0?index:0};
+      const paint=()=>{
+        wrap.dataset.theme=this.data.theme||'auto';
+        const columns=[2,3,4,6,8].includes(this.data.cols)?this.data.cols:4;
+        Score.render(host,source,{fontSize:22,columns,key:meta?.key||'',
+          decorate:score=>decorate(score,this.data,context)});
+      };
+      paint();
+      if(ctx.addChild){
+        const child=new MarkdownRenderChild(wrap);
+        child.register(()=>this.inlineCharts.delete(paint));
+        ctx.addChild(child);
+        this.inlineCharts.add(paint);
+      }
       for (const [icon,label,mode] of [['play','На сцену','single'],['pencil','Изменить','edit']]){
         const b=el.ownerDocument.createElement('button');
         b.type='button'; b.className='stc-button';
@@ -105,6 +124,7 @@ module.exports = class Stagecharts extends Plugin {
     }
   }
   persist(){
+    for (const refresh of this.inlineCharts) refresh();
     const snapshot=JSON.parse(JSON.stringify(this.data));
     this.jobs=this.jobs.then(()=>this.saveData(snapshot)).catch(()=>{
       new Notice('Не удалось сохранить настройки «Цифровок». Заметки не затронуты.');
@@ -113,5 +133,6 @@ module.exports = class Stagecharts extends Plugin {
   onunload(){
     ++this.request;
     this.active?.shutdown();
+    this.inlineCharts.clear();
   }
 };

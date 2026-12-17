@@ -320,7 +320,8 @@
     const renderRow=(block,items) => {
       if (!items.length) return;
       const row=node(block,'div','row');
-      row.style.setProperty('--sc-n',items.length);
+      // Short lines occupy the first columns. The empty tracks need no dummy bars.
+      row.style.setProperty('--sc-n',cols);
       const top=!expanded && items.some(b=>b.volta || b.count);
       items.forEach((b,i)=>{
         const selected=selectedOffsets.has(b.start);
@@ -354,7 +355,7 @@
         // Per-bar sizing keeps dense chords legible without shrinking the whole sheet.
         const weight=tokens.reduce((sum,t)=>sum+0.69+Math.max(0,t.length-1)*0.46,0)+0.26*(tokens.length-1);
         const reserve=!expanded && (b.begin || b.finish) ? 18 : 8;
-        label.style.setProperty('--sc-fit','calc((100cqw / '+items.length+' - '+reserve+'px) / '+Math.max(1,weight.toFixed(2))+')');
+        label.style.setProperty('--sc-fit','calc((100cqw / '+cols+' - '+reserve+'px) / '+Math.max(1,weight.toFixed(2))+')');
         tokens.forEach(t=>drawToken(label,t));
         if (b.cue) note(el,b.cue);
       });
@@ -390,6 +391,7 @@
       flush();
     }
     if (chart.limited) note(score,'!Слишком много повторов. Показано начало цифровки.');
+    opts.decorate?.(score);
     host.replaceChildren(score);
     return parsed.bars.map(barData);
   }

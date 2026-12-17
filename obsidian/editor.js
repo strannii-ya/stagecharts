@@ -4,7 +4,7 @@ const { Score, BarEditor } = require('./core');
 const { setIcon } = require('obsidian');
 
 // Edits live only in this modal. Persisting the correct block belongs to the caller.
-function mountEditor(host, { source = '', key = '', title, keyLocked = false, onSave, onCancel }) {
+function mountEditor(host, { source = '', key = '', title, keyLocked = false, layout = {}, onSave, onCancel }) {
   const doc = host.ownerDocument;
   let current = { source, key };
   let mode = 'bars', bars, input, preview, lastTyped = 0, busy = false, asking = false;
@@ -100,7 +100,7 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, on
     future.length = 0;
     error.textContent = '';
     historyButtons();
-    if (preview) Score.render(preview, current.source, { fontSize: 22 });
+    if (preview) Score.render(preview, current.source, { fontSize: 22, ...layout });
   }
   function rememberPosition() {
     const pane = input || work.querySelector('.be-chart');
@@ -128,7 +128,7 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, on
     visual.setAttribute('aria-pressed', String(mode === 'bars'));
     text.setAttribute('aria-pressed', String(mode === 'text'));
     if (mode === 'bars') {
-      bars = BarEditor.mount(work, { text: current.source, onChange: source => change({ source }) });
+      bars = BarEditor.mount(work, { layout, text: current.source, onChange: source => change({ source }) });
       work.querySelector('.be-chart').scrollTop = positions.bars;
       return;
     }
@@ -149,7 +149,7 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, on
     input.scrollTop = positions.text;
     preview = add(panes, 'div', 'preview');
     preview.setAttribute('aria-label', 'Предпросмотр');
-    Score.render(preview, current.source, { fontSize: 22 });
+    Score.render(preview, current.source, { fontSize: 22, ...layout });
     input.oninput = () => change({ source: input.value }, true);
   }
   function insert(token) {

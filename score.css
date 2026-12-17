@@ -66,7 +66,7 @@
   align-items:stretch;
   break-inside:avoid;
 }
-.sc-row+.sc-row { margin-top:5px }
+.sc-row+.sc-row { margin-top:var(--sc-row-gap,5px) }
 .sc-row>.sc-bar {
   position:relative;
   display:flex;

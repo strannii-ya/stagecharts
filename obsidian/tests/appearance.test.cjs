@@ -1,0 +1,167 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {loadPlugin,modals,document,btn,click,notices}=require('./host.cjs');
+const {swatches,groupFor,sectionColor,chooseColor,gap}=require('../appearance');
+const demo=['[Интро]','Am','[Verse 1]','Am | F | G | Am','G | C','[Припев]','C | G | Am | F','[Припев]','[Сигнал]','C | G'].join('\n');
+const file='~~~stagecharts\n'+demo+'\n~~~';
+const root=()=>modals.at(-1)?.contentEl;
+const find=s=>root().querySelector(s);
+const all=s=>root().querySelectorAll(s);
+const color=el=>el.getAttribute('data-stc-color');
+const colors=()=>all('.stc-paper .sc-part,.stc-paper .sc-visit').map(color);
+const rowGap=(el=find('.sc-score'))=>el.style.getPropertyValue('--sc-row-gap');
+async function load(kind='song',data={}){
+  const plugin=loadPlugin(process.env.PLUGIN_DIR);
+  plugin.saved.push(data);
+  const {vault,workspace}=plugin.app;
+  const a=vault.add('One.md',file), b=vault.add('Two.md',file);
+  const s=vault.add('Set.md','1. [[One]]\n2. [[Two]]');
+  workspace.show(kind==='set'?s:a);
+  await plugin.onload();
+  await plugin.runCommand('open');
+  assert.deepEqual(notices,[]);
+  return {plugin,vault,a,b};
+}
+test.afterEach(()=>{
+  if (root()) modals.at(-1).plugin.unload();
+  document.body.replaceChildren();notices.length=0;
+});
+
+test('Russian and English headings group by musical section, including numbered references',()=>{
+  const palette={
+    sky:['Куплет','КУПЛЕТ 2','Verse/2','Verse3','A1','А2'],
+    rose:['ПРИПЕВ','Припев 3','Chorus 2','Chorus: solo','B3'],
+    lilac:['Pre-Chorus','prechorus 2','пред-припев','Предприпев 1','Прехорус'],
+    mint:['Вступление','ИНТРО','Intro 1'], peach:['Бридж','Bridge'],
+    leaf:['Проигрыш','Interlude','Instrumental'],sand:['solo','Бас соло интровое'],
+    mist:['Кода','outro','Break'],off:['Новый фрагмент','ПРИПЕВКА','Soloist']
+  };
+  for (const [value,names] of Object.entries(palette))
+    for (const name of names) assert.equal(groupFor(name).color,value,name);
+  assert.notEqual(groupFor('A1').id,groupFor('Verse').id);
+  assert.equal(groupFor('A1').id,groupFor('A2').id);
+  assert.deepEqual([undefined,0,-1,'bad',6,100].map(gap),[5,0,0,5,6,20]);
+  const prefs={};
+  chooseColor(prefs,'all','chorus','rose');
+  const section={id:'1',group:groupFor('Chorus 2')};
+  chooseColor(prefs,'song','1','invalid');assert.equal(sectionColor(prefs,section),'rose');
+});
+
+test('contrast of light and dark palette pairs, cues and accidentals',()=>{
+  const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+  function tokens(text){
+    return Object.fromEntries([...text.matchAll(/--([\w-]+):\s*#([\da-f]{6});/ig)].map(m=>[m[1],m[2]]));
+  }
+  function lum(hex){
+    const vals=hex.match(/../g).map(s=>parseInt(s,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+    return vals[0]*.2126+vals[1]*.7152+vals[2]*.0722;
+  }
+  const sets=read('palette.css').split('.theme-dark');
+  const schemes=read('stage.css').split('.theme-dark');
+  for (let i=0;i<2;i++){
+    const t=tokens(sets[i]), ink=tokens(schemes[i]).ink;
+    for (const id of Object.keys(swatches).filter(id=>id!=='off')){
+      const bg=lum(t[id+'-bg']);
+      assert.notEqual(tokens(sets[1-i])[id+'-bg'],t[id+'-bg']);
+      for(const token of [ink,t[id+'-fg'],t['section-muted'],t['section-warn']]){
+        const fg=lum(token), ratio=(Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05);
+        assert.ok(ratio>=4.5,[i,id,token,ratio].join(' '));
+      }
+    }
+  }
+});
+
+test('immediate row spacing preview, limits, persistent settings and both editors',async()=>{
+  const {plugin,vault}=await load();
+  assert.equal(rowGap(),'5px');
+  await click('Тональность и вид');
+  for(let i=0;i<5;i++) await click('Уменьшить интервал');
+  assert.equal(rowGap(),'0px');assert(btn('Уменьшить интервал').disabled);
+  assert.equal(root().style.getPropertyValue('--stc-preview-gap'),'0px');
+  for(let i=0;i<20;i++) await click('Увеличить интервал');
+  assert.equal(rowGap(),'20px');assert(btn('Увеличить интервал').disabled);
+  await click('3');await click('Тёмная');await click('Готово');await plugin.jobs;
+  const saved=plugin.saved.at(-1);
+  assert.equal(saved.rowGap,20);
+  assert.equal(saved.cols,3); assert.equal(saved.theme,'dark');
+  await click('Выйти');plugin.unload();
+  const next=await load('song',saved);
+  assert.equal(rowGap(),'20px'); assert.equal(root().dataset.theme,'dark');
+  await click('Редактировать');
+  assert.equal(rowGap(),'20px');
+  assert.equal(Number(find('.sc-row').style.getPropertyValue('--sc-n')),3);
+  assert.equal(color(find('.sc-part')),'mint');
+  await click('Текст');
+  assert.equal(rowGap(),'20px');assert.equal(color(find('.sc-part')),'mint');
+  assert.equal(vault.writes.length+next.vault.writes.length,0);
+});
+
+test('global palette, per-occurrence override, both themes, custom section, no note edits',async()=>{
+  const {plugin,a,b,vault}=await load('set');
+  assert.deepEqual(colors(),['mint','sky','rose','rose',null]);
+  await click('Тональность и вид'); await click('Цвета частей');
+  await click('Выбрать цвет · Припев');await click('Мятный');
+  assert.deepEqual(colors(),['mint','sky','mint','mint',null]);
+  await click('Назад к списку частей');await click('Эта песня');
+  await click('Выбрать цвет · 4 · Припев');await click('Сиреневый');await click('Готово');
+  assert.deepEqual(colors(),['mint','sky','mint','lilac',null]);
+  all('.sc-title')[4].click();
+  await click('Персиковый');await click('Готово');
+  assert.equal(colors()[4],'peach');
+  await click('Следующая песня');
+  assert.deepEqual(colors(),['mint','sky','mint','mint',null]);
+  await click('Предыдущая песня');await click('Тональность и вид');await click('Тёмная');await click('Готово');
+  assert.deepEqual(colors(),['mint','sky','mint','lilac','peach']);
+  await click('Выйти');await plugin.jobs;plugin.unload();
+  const next=await load('song',plugin.saved.at(-1));
+  assert.deepEqual(colors(),['mint','sky','mint','lilac','peach']);
+  all('.sc-title')[3].click();await click('Как во всех песнях');await click('Готово');
+  assert.equal(colors()[3],'mint');
+  await click('Тональность и вид');await click('Цвета частей');await click('Выбрать цвет · Припев');
+  await click('Вернуть стандартный цвет');await click('Готово');
+  assert.deepEqual(colors(),['mint','sky','rose','rose','peach']);
+  await click('Тональность и вид');await click('Цвета частей');await click('Подсветка частей');await click('Готово');
+  assert.deepEqual(colors(),[null,null,null,null,null]);
+  assert(!find('.sc-title').hasAttribute('role'));
+  await click('Тональность и вид');await click('Цвета частей');await click('Подсветка частей');await click('Готово');
+  assert.equal(colors()[4],'peach');
+  assert.equal(a.text,file);assert.equal(b.text,file);assert.equal(vault.writes.length+next.vault.writes.length,0);
+});
+
+test('single song and set keep the full-screen toggle in the last slot of the same footer',async()=>{
+  for(const kind of ['song','set']){
+    const {plugin}=await load(kind);
+    const footer=()=>find('.stc-footer');
+    find('.stc-reader').scrollTop=85;
+    assert.equal(footer().lastElementChild,btn('Скрыть управление'));
+    await click('Скрыть управление');
+    assert.equal(footer().lastElementChild,btn('Показать управление'));
+    assert.equal(find('.stc-reader').scrollTop,85);
+    assert(!find('.stc-header .stc-maximize'));
+    assert(!find('.sc-title').hasAttribute('role'));
+    if (kind==='set'){
+      await click('Следующая песня');
+      assert.equal(footer().lastElementChild,btn('Показать управление'));
+    }
+    await click('Показать управление');
+    assert.equal(footer().lastElementChild,btn('Скрыть управление'));
+    assert.equal(find('.sc-title').getAttribute('role'),'button');
+    plugin.unload();
+  }
+});
+test('reading view refreshes without modifying other Markdown renderers, including custom block color',async()=>{
+  const {plugin,a}=await load();
+  const el=document.body.createDiv();let child;
+  await plugin.fences.stagecharts(demo,el,{sourcePath:a.path,getSectionInfo:()=>({lineStart:0,text:a.text}),addChild(c){child=c;}});
+  assert.equal(rowGap(el.querySelector('.sc-score')),'5px');
+  all('.sc-title')[0].click();await click('Без цвета'); await click('Готово');
+  assert.equal(color(el.querySelector('.sc-part')),null);
+  await click('Тональность и вид');await click('Увеличить интервал');await click('Светлая');await click('Готово');
+  assert.equal(rowGap(el.querySelector('.sc-score')),'6px');
+  assert.equal(el.firstElementChild.dataset.theme,'light');
+  child.unload();
+  assert.equal(plugin.inlineCharts.size,0);
+});

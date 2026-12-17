@@ -105,7 +105,25 @@
 .stc-root button.stc-queue {min-width:0;flex:1;justify-content:flex-start;gap:10px}
 .stc-root .stc-counter,.stc-root .stc-row-no {font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--accent);font-weight:650}
 .stc-root .stc-next {color:var(--muted);font-size:14px;font-weight:510}
-.stc-root .stc-focus .stc-header,.stc-root .stc-focus .stc-footer {padding-block:1px;border-color:transparent}
+.stc-root .stc-focus .stc-header {padding-block:1px; border-color:transparent; padding-left:12px}
+.stc-root .stc-focus .stc-footer {border-color:transparent}
+.stc-root .stc-footer button.stc-maximize {margin-left:auto;width:42px}
+.stc-root .stc-stage.stc-focus-single {position:relative}
+.stc-root .stc-focus-single .stc-footer {
+  position:absolute; bottom:0; left:0; right:0; pointer-events:none;
+}
+.stc-root .stc-focus-single .stc-score {padding-bottom:64px}
+.stc-root .stc-focus-single .stc-footer button.stc-maximize {
+  pointer-events:auto; background:var(--panel); box-shadow:0 1px 5px rgb(0 0 0 / .13);
+}
+.stc-root .stc-spacing-preview {
+  display:flex; flex-direction:column; gap:var(--stc-preview-gap,5px); margin:0 0 10px;
+  padding:8px; background:var(--bg); border-radius:10px;
+}
+.stc-root .stc-spacing-row {display:grid;grid-template-columns:repeat(var(--stc-preview-cols,4),minmax(0,1fr))}
+.stc-root .stc-spacing-note {text-align:center;font-size:17px;font-weight:620;line-height:1.15}
+.stc-root .stc-spacing-note+.stc-spacing-note {border-left:1px solid var(--muted)}
+.stc-root .stc-options-body .stc-adjust .stc-value {min-width:55px; white-space:nowrap}
 .stc-root .stc-focus .stc-score {padding-top:4px}
 .stc-root .stc-focus .stc-song-title {flex-direction:row;align-items:baseline;gap:7px}
 .stc-root .stc-focus .stc-artist {display:none}

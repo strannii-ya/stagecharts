@@ -53,7 +53,7 @@
     throw Error('У такта есть знаки или пометки. Удалите его в тексте.');
   }
 
-  function mount(host, { text = '', onChange }) {
+  function mount(host, { text = '', onChange, layout = {} }) {
     const S = globalThis.Score;
     let src = text, bars = S.bars(src), index = -1, last = -1, count = 2;
     let mode = 'idle', insertAt = null, field, sectionCount, errorBox, heading, replaceFirst = true;
@@ -114,7 +114,7 @@
           el(chart,'div','empty','Добавьте часть или начните с первого такта.');
         }
       } else {
-        S.render(chart, src, { fontSize: 21, columns: 4, selected: selection(), onBar: pick });
+        S.render(chart, src, { fontSize: 21, columns: 4, ...layout, selected: selection(), onBar: pick });
       }
     }
     function commit(value, parsed) {
