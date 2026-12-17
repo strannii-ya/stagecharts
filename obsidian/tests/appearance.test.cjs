@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {loadPlugin,modals,document,btn,click,notices}=require('./host.cjs');
-const {swatches,groupFor,sectionColor,chooseColor,gap,typography}=require('../appearance');
+const {swatches,groupFor,groupColor,chooseColor,gap,typography}=require('../appearance');
 const demo=['[Интро]','Am','[Verse 1]','Am | F | G | Am','G | C','[Припев]','C | G | Am | F','[Припев]','[Сигнал]','C | G'].join('\n');
 const file='~~~stagecharts\n'+demo+'\n~~~';
 const root=()=>modals.at(-1)?.contentEl;
@@ -48,9 +48,13 @@ test('Russian and English headings group by musical section, including numbered 
   assert.equal(groupFor('A1').id,groupFor('A2').id);
   assert.deepEqual([undefined,0,-1,'bad',6,100].map(gap),[5,0,0,5,6,20]);
   const prefs={};
-  chooseColor(prefs,'all','chorus','rose');
-  const section={id:'1',group:groupFor('Chorus 2')};
-  chooseColor(prefs,'song','1','invalid');assert.equal(sectionColor(prefs,section),'rose');
+  chooseColor(prefs,groupFor('Припев'),'leaf');
+  assert.equal(groupColor(prefs,groupFor('Chorus 2')),'leaf');
+  chooseColor(prefs,groupFor('Chorus'),'invalid');
+  assert.equal(groupColor(prefs,groupFor('Припев')),'rose');
+  chooseColor(prefs,groupFor('Любая часть'),'rose');
+  assert.equal(groupColor(prefs,groupFor('Любая часть')),'off');
+  assert.deepEqual(prefs,{});
 });
 
 test('section ink and warnings remain legible on paper, title tags, editor selections and controls',()=>{
@@ -153,36 +157,61 @@ test('independent chord, cue and heading sizes reach the real preview, reading v
   assert.equal(vault.writes.length+next.vault.writes.length,0);
 });
 
-test('global palette, per-occurrence override, both themes, custom section, no note edits',async()=>{
-  const {plugin,a,b,vault}=await load('set');
+test('only recognized groups use the global palette across songs and repeats',async()=>{
+  const sectionColors={[JSON.stringify(['One.md',0,'припев',2])]:'lilac'};
+  const {plugin,a,b,vault}=await load('set',{sectionColors,partColors:{'name/сигнал':'peach'}});
   assert.deepEqual(colors(),['mint','sky','rose','rose',null]);
   await click('Тональность и вид'); await click('Цвета частей');
+  assert(!find('.stc-color-scope'));
+  assert(!find('.stc-colors').textContent.includes('Сигнал'));
   await click('Выбрать цвет · Припев');await click('Мятный');
   assert.deepEqual(colors(),['mint','sky','mint','mint',null]);
-  await click('Назад к списку частей');await click('Эта песня');
-  await click('Выбрать цвет · 4 · Припев');await click('Сиреневый');await click('Готово');
-  assert.deepEqual(colors(),['mint','sky','mint','lilac',null]);
-  all('.sc-title')[4].click();
-  await click('Персиковый');await click('Готово');
-  assert.equal(colors()[4],'peach');
+  await click('Назад к списку частей');await click('Готово');
   await click('Следующая песня');
   assert.deepEqual(colors(),['mint','sky','mint','mint',null]);
   await click('Предыдущая песня');await click('Тональность и вид');await click('Тёмная');await click('Готово');
-  assert.deepEqual(colors(),['mint','sky','mint','lilac','peach']);
+  assert.deepEqual(colors(),['mint','sky','mint','mint',null]);
   await click('Выйти');await plugin.jobs;plugin.unload();
-  const next=await load('song',plugin.saved.at(-1));
-  assert.deepEqual(colors(),['mint','sky','mint','lilac','peach']);
-  all('.sc-title')[3].click();await click('Как во всех песнях');await click('Готово');
-  assert.equal(colors()[3],'mint');
+  const saved=plugin.saved.at(-1);
+  assert.deepEqual(saved.sectionColors,sectionColors);
+  assert.deepEqual(saved.partColors,{chorus:'mint','name/сигнал':'peach'});
+  const next=await load('song',saved);
+  assert.deepEqual(colors(),['mint','sky','mint','mint',null]);
   await click('Тональность и вид');await click('Цвета частей');await click('Выбрать цвет · Припев');
   await click('Вернуть стандартный цвет');await click('Готово');
-  assert.deepEqual(colors(),['mint','sky','rose','rose','peach']);
-  await click('Тональность и вид');await click('Цвета частей');await click('Подсветка частей');await click('Готово');
-  assert.deepEqual(colors(),[null,null,null,null,null]);
-  assert(!find('.sc-title').hasAttribute('role'));
-  await click('Тональность и вид');await click('Цвета частей');await click('Подсветка частей');await click('Готово');
-  assert.equal(colors()[4],'peach');
+  assert.deepEqual(colors(),['mint','sky','rose','rose',null]);
   assert.equal(a.text,file);assert.equal(b.text,file);assert.equal(vault.writes.length+next.vault.writes.length,0);
+});
+
+test('direct color switch previews, persists, restores the palette and never changes line opacity',async()=>{
+  const {plugin,vault}=await load('song',{partColors:{verse:'peach'},rowLineTransparency:65});
+  const toggle='Раскраска частей';
+  await click('Тональность и вид');
+  assert.equal(btn(toggle).getAttribute('role'),'switch');
+  assert.equal(btn(toggle).getAttribute('aria-checked'),'true');
+  await click(toggle);
+  assert.equal(btn(toggle).getAttribute('aria-checked'),'false');
+  assert(find('.stc-open-colors').hidden);
+  assert.deepEqual(colors(),[null,null,null,null,null]);
+  assert(preview().hasAttribute('data-stc-monochrome'));
+  assert.equal(color(preview().querySelector('.sc-part')),null);
+  assert.equal(preview().style.getPropertyValue('--stc-line-opacity'),'0.35');
+  await click('Готово');await plugin.jobs;
+  const saved=plugin.saved.at(-1);
+  assert.equal(saved.colorsEnabled,false);
+  assert.deepEqual(saved.partColors,{verse:'peach'});
+  await click('Выйти');plugin.unload();
+  const next=await load('song',saved);
+  await click('Скрыть управление');
+  assert.deepEqual(colors(),[null,null,null,null,null]);
+  await click('Показать управление');
+  await click('Тональность и вид');await click(toggle);
+  assert(!preview().hasAttribute('data-stc-monochrome'));
+  assert.equal(color(preview().querySelector('.sc-part')),'peach');
+  assert(!find('.stc-open-colors').hidden);
+  await click('Готово');
+  assert.deepEqual(colors(),['mint','peach','rose','rose',null]);
+  assert.equal(vault.writes.length+next.vault.writes.length,0);
 });
 
 test('single song and set keep the full-screen toggle in the last slot of the same footer',async()=>{
@@ -206,12 +235,13 @@ test('single song and set keep the full-screen toggle in the last slot of the sa
     plugin.unload();
   }
 });
-test('reading view refreshes without modifying other Markdown renderers, including custom block color',async()=>{
+test('reading view refreshes without modifying other Markdown renderers, including global type color',async()=>{
   const {plugin,a}=await load();
   const el=document.body.createDiv();let child;
   await plugin.fences.stagecharts(demo,el,{sourcePath:a.path,getSectionInfo:()=>({lineStart:0,text:a.text}),addChild(c){child=c;}});
   assert.equal(rowGap(el.querySelector('.sc-score')),'5px');
-  all('.sc-title')[0].click();await click('Без цвета'); await click('Готово');
+  await click('Тональность и вид');await click('Цвета частей');await click('Выбрать цвет · Интро');
+  await click('Без цвета');await click('Готово');
   assert.equal(color(el.querySelector('.sc-part')),null);
   await click('Тональность и вид');await click('Увеличить интервал');await click('Светлая');await click('Готово');
   assert.equal(rowGap(el.querySelector('.sc-score')),'6px');

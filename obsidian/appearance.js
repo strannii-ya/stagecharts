@@ -29,9 +29,9 @@ function groupFor(name){
   if (letter) {
     const id=letter[1];
     const colors={a:'sky',b:'rose',c:'lilac',d:'mint','а':'sky','б':'rose','в':'lilac','г':'mint'};
-    return {id:'part/'+id,label:id.toUpperCase(),color:colors[id]||'off'};
+    if(colors[id]) return {id:'part/'+id,label:id.toUpperCase(),color:colors[id]};
   }
-  return {id:'name/'+n,label:name,color:'off'};
+  return {id:null,color:'off'};
 }
 const known=value=>typeof value==='string' && Object.hasOwn(swatches,value);
 function lineTransparency(prefs,systemDark){
@@ -64,35 +64,24 @@ function typography(prefs){
   };
 }
 function groupColor(prefs,group){
+  // Legacy song-specific and free-form name overrides remain inert in data.json.
+  if(prefs.colorsEnabled===false || !group.id) return 'off';
   const color=prefs.partColors?.[group.id];
   return known(color)?color:group.color;
 }
-function sectionColor(prefs,section){
-  const color=prefs.sectionColors?.[section.id];
-  return known(color)?color:groupColor(prefs,section.group);
-}
-function chooseColor(prefs,scope,id,color){
-  const field=scope==='all'?'partColors':'sectionColors';
-  const values=prefs[field];
-  if (!values || typeof values!=='object' || Array.isArray(values)) prefs[field]={};
-  if (known(color)) prefs[field][id]=color;
-  else delete prefs[field][id];
-  if(!Object.keys(prefs[field]).length) delete prefs[field];
+function chooseColor(prefs,group,color){
+  if(!group.id) return;
+  const values=prefs.partColors;
+  if (!values || typeof values!=='object' || Array.isArray(values)) prefs.partColors={};
+  if (known(color)) prefs.partColors[group.id]=color;
+  else delete prefs.partColors[group.id];
+  if(!Object.keys(prefs.partColors).length) delete prefs.partColors;
 }
 function tint(node,color){
   if (known(color) && color!=='off') node.setAttribute('data-stc-color',color);
   else node.removeAttribute('data-stc-color');
 }
-function identifySections(names,context){
-  const counts=new Map();
-  return names.map((name,index)=>{
-    const n=normalize(name), occurrence=(counts.get(n)||0)+1;
-    counts.set(n,occurrence);
-    const id=JSON.stringify([context.path,context.block,n,occurrence]);
-    return {id,name,group:groupFor(name),number:index+1};
-  });
-}
-function decorate(score,prefs,context,openSection,editing=false){
+function decorate(score,prefs,openSection){
   const {rowGap,textSize,titleSize}=typography(prefs);
   applyChordFont(score,prefs);
   score.setAttribute('data-stc-align',chordAlign(prefs.chordAlign));
@@ -100,25 +89,23 @@ function decorate(score,prefs,context,openSection,editing=false){
   applyRowLines(score,prefs.rowLineTransparency);
   score.style.setProperty('--sc-text-size',textSize+'px');
   score.style.setProperty('--sc-title-size',titleSize+'px');
-  const titles=Array.from(score.querySelectorAll('.sc-title'));
-  const sections=identifySections(titles.map(t=>t.textContent),context);
-  titles.forEach((title,i)=>{
-    const section=sections[i], name=section.name;
+  score.toggleAttribute('data-stc-monochrome',prefs.colorsEnabled===false);
+  score.querySelectorAll('.sc-title').forEach((title,i)=>{
+    const name=title.textContent;
     const block=title.closest('.sc-part,.sc-visit');
     if (!block || !name) return;
-    if(prefs.colorsEnabled!==false) tint(block,sectionColor(prefs,section));
+    tint(block,groupColor(prefs,groupFor(name)));
     if (/вход баса|стоп|модуляц|пауза|\bstop\b|!/i.test(name)) title.classList.add('stc-alert');
-    if(openSection && (editing || prefs.colorsEnabled!==false)){
-      title.title=editing?'Изменить часть и её цвет':'Изменить цвет части';
+    if(openSection){
+      title.title='Изменить часть';
       title.setAttribute('role','button');
-      title.setAttribute('aria-label',(editing?'Изменить часть ':'Цвет части ')+section.number+' · '+name);
+      title.setAttribute('aria-label','Изменить часть '+(i+1)+' · '+name);
       title.tabIndex=0;
-      title.onclick=()=>openSection(section);
+      title.onclick=()=>openSection(i);
       title.onkeydown=e=>{
-        if(e.key==='Enter'||e.key===' '){e.preventDefault();openSection(section);}
+        if(e.key==='Enter'||e.key===' '){e.preventDefault();openSection(i);}
       };
     }
   });
-  return sections;
 }
-module.exports={swatches,groups,groupFor,gap,typography,chordAlign,lineTransparency,applyRowLines,groupColor,sectionColor,chooseColor,tint,identifySections,decorate};
+module.exports={swatches,groups,groupFor,gap,typography,chordAlign,lineTransparency,applyRowLines,groupColor,chooseColor,tint,decorate};

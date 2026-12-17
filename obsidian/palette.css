@@ -37,6 +37,8 @@
 
 /* The shared score uses --ink for repeats and --accent for endings. Keep
    separators neutral, and preserve the warning color for urgent cues. */
+.stc-root .sc-score > :is(.sc-part,.sc-visit):not([data-stc-color]) {--accent:var(--ink)}
+.stc-root .sc-score[data-stc-monochrome] {--warn:var(--ink); --muted:var(--ink)}
 .stc-root .sc-score > [data-stc-color] {
   --ink:var(--tone); --accent:var(--tone); --muted:var(--section-muted); --warn:var(--section-warn);
   color:var(--tone);
@@ -105,7 +107,6 @@
 }
 .stc-root button.stc-color-switch::before {content:"";width:24px;height:24px;background:var(--panel);border-radius:50%}
 .stc-root button.stc-color-switch[aria-checked=true] {justify-content:flex-end; background:var(--accent)}
-.stc-root .stc-colors .stc-color-scope .stc-scope {flex:1}
 .stc-root .stc-color-copy {font-size:14px; color:var(--muted); margin:12px 0; line-height:1.35}
 .stc-root button.stc-color-row,.stc-root button.stc-color-tile,.stc-root .stc-color-sample {
   color:var(--tone,var(--ink)); background:var(--paper);

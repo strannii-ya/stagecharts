@@ -1,6 +1,6 @@
 'use strict';
 
-const {groups,swatches,tint,groupColor,sectionColor,chooseColor}=require('./appearance');
+const {groups,groupFor,swatches,tint,groupColor,chooseColor}=require('./appearance');
 const {setIcon}=require('obsidian');
 
 function element(parent,tag,cls,label){
@@ -34,46 +34,30 @@ function colorGrid(body,set){
     for(const [b,id] of choices) b.setAttribute('aria-pressed',String(color===id));
   };
 }
-function palettePanel(panel,{prefs,sections,selected,preview,editPart}){
+function palettePanel(panel,{prefs,titles,preview}){
   const heading=panel.querySelector('.stc-panel-h');
   const top=panel.querySelector('.stc-panel-top');
   const back=control(top,'color-back','Назад к списку частей',()=>list(true));
   setIcon(back,'chevron-left');
   top.prepend(back);
   const body=element(panel,'div','options-body');
-  let scope=selected?'song':'all', scroll=0;
+  let scroll=0;
   const types=new Map(groups.map(g=>[g.id,g]));
-  for(const s of sections) if(!types.has(s.group.id)) types.set(s.group.id,s.group);
-  const current=item=>scope==='all'?groupColor(prefs,item):sectionColor(prefs,item);
-  const caption=item=>scope==='all'?item.label:item.number+' · '+item.name;
+  // Include conventional letter labels only when used in the current chart.
+  for (const title of titles){
+    const type=groupFor(title.textContent);
+    if(type.id && !types.has(type.id)) types.set(type.id,type);
+  }
   function list(restore=false){
     back.hidden=true;
     heading.textContent='Цвета частей';
     body.replaceChildren();
-    const master=element(body,'div','option');
-    element(master,'span','option-label','Подсветка частей');
-    const on=prefs.colorsEnabled!==false;
-    const toggle=control(master,'color-switch','Подсветка частей',()=>{
-      prefs.colorsEnabled=!on; preview(); list();
-    });
-    toggle.setAttribute('role','switch');toggle.setAttribute('aria-checked',String(on));
-    if(!on) return;
-    if(sections.length){
-      const switcher=element(body,'div','choices');
-      switcher.classList.add('stc-color-scope');
-      for(const [id,label] of [['all','Все песни'],['song','Эта песня']]){
-        const b=control(switcher,'scope',label,()=>{scope=id;list();});
-        b.textContent=label;b.setAttribute('aria-pressed',String(scope===id));
-      }
-    }
-    element(body,'div','color-copy',scope==='all'
-      ?'Одинаковые части во всех песнях получат один цвет.'
-      :'Можно выбрать свой цвет для каждого появления части.');
-    for (const item of scope==='all'?types.values():sections){
-      const color=current(item);
-      const b=control(body,'color-row','Выбрать цвет · '+caption(item),()=>{scroll=body.scrollTop;picker(item);});
+    element(body,'div','color-copy','Цвет определяется по названию части во всех песнях. Например, «Куплет 2» и «Verse» получат один цвет.');
+    for (const item of types.values()){
+      const color=groupColor(prefs,item);
+      const b=control(body,'color-row','Выбрать цвет · '+item.label,()=>{scroll=body.scrollTop;picker(item);});
       tint(b,color);
-      element(b,'span','color-label',caption(item));
+      element(b,'span','color-label',item.label);
       element(b,'span','color-name',swatches[color]);
       symbol(b,'chevron-right');
     }
@@ -84,33 +68,26 @@ function palettePanel(panel,{prefs,sections,selected,preview,editPart}){
     heading.textContent='Цвет части';
     body.replaceChildren();
     const sample=element(body,'div','color-sample');
-    element(sample,'div','color-part',caption(item));
+    element(sample,'div','color-part',item.label);
     const measures=element(sample,'div','color-bars');
     for(const text of ['Em','C','G','D/F♯']) element(measures,'span','color-chord',text);
-    if(scope==='song' && editPart){
-      const edit=control(body,'edit-part','Изменить часть',()=>editPart(item));
-      symbol(edit,'pencil');
-      element(edit,'span','label','Изменить часть');
-    }
-    const description=scope==='all'?'Для всех песен':'Только для этой части в песне';
-    element(body,'div','color-copy',description);
+    element(body,'div','color-copy','Для всех песен');
     const selectColor=colorGrid(body,set);
-    const label=scope==='all'?'Вернуть стандартный цвет':'Как во всех песнях';
+    const label='Вернуть стандартный цвет';
     const reset=control(body,'reset-color',label,()=>set(null));
     reset.textContent=label;
     function draw(){
-      const color=current(item);
+      const color=groupColor(prefs,item);
       tint(sample,color);
       selectColor(color);
-      reset.disabled=!Object.hasOwn((scope==='all'?prefs.partColors:prefs.sectionColors)||{},item.id);
+      reset.disabled=!Object.hasOwn(prefs.partColors||{},item.id);
     }
     function set(value){
-      chooseColor(prefs,scope,item.id,value);
+      chooseColor(prefs,item,value);
       draw();preview();
     }
     draw(); body.scrollTop=0;
   }
-  if(selected) picker(selected);
-  else list();
+  list();
 }
-module.exports={palettePanel,colorGrid,element,control,symbol};
+module.exports={palettePanel,element,control,symbol};

@@ -231,11 +231,9 @@
 }
 
 /* Section actions are visible next to Save and on each heading in the editor. */
-.stc-root .stc-editor button.stce-parts,
-.stc-root .stc-colors button.stc-edit-part {
+.stc-root .stc-editor button.stce-parts {
   gap:6px; color:var(--accent); background:var(--soft); font-weight:620;
 }
-.stc-root .stc-colors button.stc-edit-part {width:100%;margin-top:8px}
 .stc-root .stc-editor button.stce-parts svg {width:16px;height:16px;display:block}
 .stc-root .stc-editor .sc-score .sc-title[role="button"] {
   display:inline-flex; align-items:center; gap:.45em; min-height:32px;
@@ -251,8 +249,6 @@
 .stc-root .stc-parts .stc-part-field {display:block;padding:7px 0}
 .stc-root .stc-parts input.stc-filter {display:block;margin:5px 0 0}
 .stc-root .stc-parts .stc-option {border-block:1px solid var(--line); padding-block:6px}
-.stc-root .stc-parts .stc-part-color-head {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:2px 0 6px}
-.stc-root .stc-parts button.stc-part-reset {color:var(--accent);font-size:14px;padding-inline:0}
 .stc-root .stc-parts input.stc-part-times {
   width:47px; height:40px; margin:0; border:0; padding:0; text-align:center;
   font-size:18px; font-weight:600; color:var(--ink); background:var(--panel);

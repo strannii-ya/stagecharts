@@ -1,5 +1,5 @@
 'use strict';
-const {loadSet, saveSong}=require('../songs.js');
+const {loadSet, folderNeighbors, saveSong}=require('../songs.js');
 const {parseNote}=require('../notation.js');
 const {App}=require('./host.cjs');
 const test=require('node:test');
@@ -28,6 +28,54 @@ test('folder load uses numerical order and skips noncharts, set files and subfol
  const {app,song,first}=make();app.vault.add('Live/inner/A.md',raw);
  const data=await loadSet(app,song.parent,'folder');
  assert.deepEqual(data.tracks.map(t=>t.song.file),[first,song]);
+});
+test('neighbors preserve the selected arrangement, skip unusable files and sort by filename',async()=>{
+ const {app,vault,song,first}=make();
+ const current=(await loadSet(app,song,'single',9)).tracks[0];
+ const last=vault.add('Live/11 End.md','~~~chords\n  \n~~~\n'+raw);
+ const unreadable=vault.add('Live/3 locked.md',raw);
+ const heavy=vault.add('Live/7 huge.md',raw);heavy.stat.size=3*1024*1024;
+ const nested=vault.add('Live/Sub/5.md',raw);
+ vault.add('Live/4 blank.md','~~~chords\n  \n~~~');
+ const read=vault.read.bind(vault),reads=[];
+ vault.read=async file=>{
+   reads.push(file);
+   if(file===unreadable) throw Error('unavailable');
+   return read(file);
+ };
+ const tracks=await folderNeighbors(app,current);
+ assert.deepEqual(tracks.map(t=>t.song.file),[first,song,last]);
+ assert.equal(tracks[1],current);
+ assert.deepEqual(tracks.map(t=>t.block),[0,1,1]);
+ for(const file of [song,heavy,nested]) assert(!reads.includes(file));
+ assert.equal(vault.writes.length,0);
+});
+test('neighbors include unsaved charts and protect subsequent changes in the editor',async()=>{
+ const {app,vault,song,workspace}=make();
+ const sibling=vault.add('Live/15 Work.md','Draft');
+ const {editor}=workspace.show(sibling,'source');
+ editor.buffer=raw;
+ const current=(await loadSet(app,song)).tracks[0];
+ const tracks=await folderNeighbors(app,current);
+ const neighbor=tracks.find(t=>t.song.file===sibling);
+ assert.equal(neighbor.song.note.blocks[0].source,'Em | C');
+ editor.buffer+='\nNew edits';
+ await assert.rejects(saveSong(app,neighbor.song,0,'Fm','Em'),/изменилась/);
+ assert.equal(vault.writes.length,0);
+});
+test('neighbors stop scheduling reads on close and keep only the current track',async()=>{
+ const {app,vault,song}=make();
+ const current=(await loadSet(app,song)).tracks[0];
+ for(let i=11;i<41;i++) vault.add('Live/'+i+'.md',raw);
+ const read=vault.read.bind(vault);
+ let count=0,closed=false;
+ vault.read=async file=>{count++;return read(file)};
+ assert.deepEqual(await folderNeighbors(app,current,()=>true),[current]);
+ assert.equal(count,0);
+ const pending=folderNeighbors(app,current,()=>closed);
+ closed=true;
+ assert.deepEqual(await pending,[current]);
+ assert.ok(count>0 && count<=8);
 });
 test('unflushed live source read and patched without wholesale replacement',async()=>{
  const {app,song,vault,workspace}=make();

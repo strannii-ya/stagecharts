@@ -3,7 +3,6 @@ const {Plugin, Notice, setIcon, MarkdownRenderChild} = require('obsidian');
 const {Score} = require('./core');
 const {isMarkdown,loadSet} = require('./songs');
 const {Stage} = require('./stage');
-const {parseNote}=require('./notation');
 const {decorate,typography,lineTransparency}=require('./appearance');
 
 module.exports = class Stagecharts extends Plugin {
@@ -74,15 +73,11 @@ module.exports = class Stagecharts extends Plugin {
       wrap.append(host,bar);el.appendChild(wrap);
       const file=this.app.vault.getAbstractFileByPath(ctx.sourcePath);
       const meta=file?this.app.metadataCache.getFileCache?.(file)?.frontmatter:null;
-      const info=ctx.getSectionInfo?.(el);
-      const blocks=info?.text?parseNote(info.text).blocks:[];
-      const index=blocks.findIndex(b=>b.line===info?.lineStart);
-      const context={path:ctx.sourcePath,block:index>=0?index:0};
       const paint=()=>{
         wrap.dataset.theme=this.data.theme||'auto';
         const columns=[2,3,4,6,8].includes(this.data.cols)?this.data.cols:4;
         Score.render(host,source,{fontSize:typography(this.data).size,columns,key:meta?.key||'',
-          decorate:score=>decorate(score,this.data,context)});
+          decorate:score=>decorate(score,this.data)});
       };
       paint();
       if(ctx.addChild){

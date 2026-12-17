@@ -55,6 +55,35 @@ function entry(song,link={},line){
   return {song,block,title:link.alias||song.title,
     error:!note.blocks.length?'В заметке нет блока с аккордами.':''};
 }
+const batchSize=8;
+const folderFiles=folder=>folder.children.filter(isMarkdown)
+  .sort((a,b)=>collator.compare(a.basename,b.basename));
+
+// Keep the open entry intact, including its selected arrangement and live edits.
+// Unlike an explicit set, a broken sibling should never interrupt a performance.
+async function folderNeighbors(app,current,cancelled=()=>false){
+  const active=current.song?.file, folder=active?.parent;
+  if (!Array.isArray(folder?.children) || cancelled()) return [current];
+  const files=folderFiles(folder);
+  const tracks=[];
+  for(let i=0;i<files.length;i+=batchSize){
+    if(cancelled()) return [current];
+    const batch=await Promise.all(files.slice(i,i+batchSize).map(async file=>{
+      if(file.path===active.path) return current;
+      if(cancelled()) return null;
+      try {
+        const song=await readSong(app,file);
+        const block=song.note.blocks.findIndex(b=>b.source.trim());
+        if(block<0 || file.parent!==folder) return null;
+        return {...entry(song),block};
+      } catch {
+        return null;
+      }
+    }));
+    tracks.push(...batch.filter(Boolean));
+  }
+  return cancelled() || active.parent!==folder || !tracks.includes(current) ? [current] : tracks;
+}
 async function loadSet(app,target,mode='open',line){
   const isFolder = Array.isArray(target.children);
   const origin = isFolder ? null : await readSong(app,target);
@@ -63,13 +92,12 @@ async function loadSet(app,target,mode='open',line){
   if (origin && (mode==='edit' || mode==='single' || origin.note.blocks.length || !origin.note.links.length)){
     return {...meta,kind:'single',tracks:[entry(origin,{},line)]};
   }
-  const items = isFolder ? target.children.filter(isMarkdown)
-    .sort((a,b)=>collator.compare(a.basename,b.basename)).map(file=>({file})) :
+  const items = isFolder ? folderFiles(target).map(file=>({file})) :
     origin.note.links.map(link=>({link,file:linked(app,link,target)}));
   const cache = new Map(), tracks=[];
   // Preload for stage use. Preserve order and repeated links, including missing songs.
-  for(let i=0;i<items.length;i+=8){
-    const batch=await Promise.all(items.slice(i,i+8).map(async({link,file})=>{
+  for(let i=0;i<items.length;i+=batchSize){
+    const batch=await Promise.all(items.slice(i,i+batchSize).map(async({link,file})=>{
       if (!file) return {title:link.alias||link.target.split('/').pop(), error:'Ссылка не найдена. Проверьте путь и загрузку файла.'};
       try {
         if (!cache.has(file.path)) cache.set(file.path,readSong(app,file));
@@ -114,4 +142,4 @@ async function saveSong(app,song,block,source,key){
   song.note=parseNote(next,file.basename);
   song.title=clean(song.note.title||file.basename);
 }
-module.exports = {isMarkdown,loadSet,saveSong};
+module.exports = {isMarkdown,loadSet,folderNeighbors,saveSong};

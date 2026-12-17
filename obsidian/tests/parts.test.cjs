@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const test=require('node:test');
-const {loadPlugin,modals,document,btn,click,notices,tick}=require('./host.cjs');
+const {loadPlugin,modals,document,click,notices,tick}=require('./host.cjs');
 
 const demo='[Куплет] x2 тише\nEm | C | D | G\n[Припев]\n|: C | G :| Am | F\n[Куплет]';
 const note=source=>'# Песня\n~~~chords\n'+source+'\n~~~\nПосле песни\n';
@@ -12,7 +12,7 @@ const all=selector=>root().querySelectorAll(selector);
 const shades=()=>all('.sc-part,.sc-visit').map(block=>block.getAttribute('data-stc-color'));
 const names=()=>all('.sc-title').map(title=>title.textContent);
 const input=name=>all('.stc-parts input').find(el=>el.getAttribute('aria-label')===name);
-const pressed=label=>btn(label).getAttribute('aria-pressed')==='true';
+const listShades=()=>all('.stc-parts .stc-color-row').map(row=>row.getAttribute('data-stc-color'));
 function type(el,text){el.value=text;el.dispatchEvent({type:'input'});}
 async function start(source=demo,prefs={}){
   const plugin=loadPlugin(process.env.PLUGIN_DIR);
@@ -28,83 +28,99 @@ test.afterEach(()=>{
   document.body.replaceChildren();notices.length=0;
 });
 
-test('Parts button opens the list and edits the right heading, count, cue, color and its shorthand return',async()=>{
+test('Parts edits the heading, count and cue and recolors the linked return on undo and redo',async()=>{
   const {file,plugin,vault}=await start();
   await click('Редактировать');
   assert.equal(all('.stc-part-pencil').length,3);
-  await click('Части');await click('Изменить часть 1 · Куплет');
+  await click('Части');
+  assert.deepEqual(listShades(),['sky','rose','sky']);
+  assert.equal(get('.stc-color-name'),null);
+  await click('Изменить часть 1 · Куплет');
   assert.equal(input('Название части').value,'Куплет');
   assert.equal(input('Пометка').value,'тише');
   assert.equal(input('Число проходов части').value,'2');
-  assert(pressed('Голубой'));
+  assert.equal(get('.stc-color-grid'),null);
+  assert.equal(get('.stc-part-reset'),null);
   type(input('Название части'),'Бридж');
-  assert(pressed('Персиковый'));
   type(input('Пометка'),'играть вместе');
   await click('Больше проходов части');
-  await click('Фисташковый');
   await click('Применить');
   assert.equal(get('.stc-parts'),null);
   assert.deepEqual(names(),['Бридж','Припев','Бридж']);
-  assert.deepEqual(shades(),['leaf','rose','peach']);
+  assert.deepEqual(shades(),['peach','rose','peach']);
   assert.equal(file.text,note(demo));
   assert.equal(plugin.saved.length,1);
   await click('Отменить правку');
   assert.deepEqual(shades(),['sky','rose','sky']);
   await click('Вернуть правку');
-  assert.deepEqual(shades(),['leaf','rose','peach']);
+  assert.deepEqual(shades(),['peach','rose','peach']);
   await click('Сохранить');await plugin.jobs;
   assert.equal(vault.writes.length,1);
   assert.equal(file.text,note(demo.replaceAll('Куплет','Бридж').replace('x2 тише','x3 играть вместе')));
-  assert.deepEqual(shades(),['leaf','rose','peach']);
-  assert.deepEqual(Object.values(plugin.saved.at(-1).sectionColors),['leaf']);
+  assert.deepEqual(shades(),['peach','rose','peach']);
+  assert.equal(plugin.saved.length,1);
+  assert.equal(plugin.data.sectionColors,undefined);
 });
 
-test('editing color alone is local until save and does not write the Markdown note',async()=>{
-  const {plugin,vault,file}=await start();
+test('automatic colors follow the local editor draft and leave a discarded or unchanged note intact',async()=>{
+  const {plugin,vault,file}=await start(demo,{partColors:{verse:'mint'}});
   await click('Редактировать');
   all('.sc-title')[2].click();
-  await click('Сиреневый');await click('Применить');
-  assert.deepEqual(shades(),['sky','rose','lilac']);
+  type(input('Название части'),'Сигнал');await click('Применить');
+  assert.deepEqual(shades(),['mint','rose',null]);
+  await click('Части');
+  assert.deepEqual(listShades(),['mint','rose',null]);
+  await click('Закрыть');
   await click('Закрыть редактор');await click('Не сохранять');
-  assert.deepEqual(shades(),['sky','rose','sky']);
+  assert.deepEqual(shades(),['mint','rose','mint']);
   assert.equal(plugin.saved.length,1);
-  await click('Редактировать');await click('Текст');await click('Части');
+  await click('Редактировать');await click('Текст');
+  type(get('.stce-input'),demo.replace('Припев','Solo'));
+  assert.deepEqual(shades(),['mint','sand','mint']);
+  await click('Отменить правку');
+  assert.deepEqual(shades(),['mint','rose','mint']);
+  await click('Части');
   await click('Изменить часть 3 · Куплет');
-  await click('Сиреневый');await click('Применить');await click('Сохранить');await plugin.jobs;
+  await click('Применить');await click('Сохранить');await plugin.jobs;
   assert.equal(vault.writes.length,0); assert.equal(file.text,note(demo));
-  const prefs=plugin.saved.at(-1);plugin.unload();notices.length=0;
-  const next=await start(demo,prefs);
-  assert.deepEqual(shades(),['sky','rose','lilac']);
-  await click('Редактировать');all('.sc-title')[2].click();
-  await click('Как во всех песнях');await click('Применить');await click('Сохранить');
-  assert.deepEqual(shades(),['sky','rose','sky']);
-  assert.equal(next.vault.writes.length,0);
+  assert.equal(plugin.saved.length,1);
 });
 
-test('quick color menu can enter the same form, per-occurrence choices survive a linked rename',async()=>{
-  const {file,plugin}=await start();
-  all('.sc-title')[2].click();await click('Мятный');await click('Готово');
-  all('.sc-title')[0].click();await click('Изменить часть');
+test('tapping a heading opens its form directly and old per-song colors are ignored and preserved',async()=>{
+  const id=JSON.stringify(['Song.md',0,'куплет',2]);
+  const {file,plugin}=await start(demo,{sectionColors:{[id]:'mint'}});
+  assert.deepEqual(shades(),['sky','rose','sky']);
+  all('.sc-title')[0].click();
   assert.equal(input('Название части').value,'Куплет');
+  assert.equal(input('Пометка').value,'тише');
+  assert.equal(get('.stc-color-grid'),null);
+  assert.deepEqual(shades(),['sky','rose','sky']);
   type(input('Название части'),'Интерлюдия');await click('Применить');
-  assert.deepEqual(shades(),['leaf','rose','mint']);
+  assert.deepEqual(shades(),['leaf','rose','leaf']);
   await click('Сохранить');await plugin.jobs;
-  assert.equal(file.text,note(demo.replaceAll('Куплет','Интерлюдия')));
-  assert.deepEqual(shades(),['leaf','rose','mint']);
-  assert.deepEqual(Object.keys(plugin.saved.at(-1).sectionColors),
-    [JSON.stringify(['Song.md',0,'интерлюдия',2])]);
+  const updated=demo.replaceAll('Куплет','Интерлюдия');
+  assert.equal(file.text,note(updated));
+  assert.deepEqual(shades(),['leaf','rose','leaf']);
+  assert.deepEqual(plugin.data.sectionColors,{[id]:'mint'});
+  assert.equal(plugin.saved.length,1);
+  plugin.unload();notices.length=0;
+  await start(updated,plugin.saved.at(-1));
+  assert.deepEqual(shades(),['leaf','rose','leaf']);
 });
 
 test('disabled colors still allow heading edits, with validation, Escape and safe save failure',async()=>{
   const {plugin,file,vault}=await start(demo,{colorsEnabled:false});
-  assert.equal(get('.sc-title').getAttribute('role'),null);
-  await click('Редактировать');get('.sc-title').click();
+  assert.deepEqual(shades(),[null,null,null]);
+  get('.sc-title').click();
   type(input('Название части'),'[Куплет]');await click('Применить');
   assert.match(get('.stc-part-error').textContent,/скобок/);
   modal().close();assert(get('.stc-editor'));assert(!get('.stc-parts'));
+  await click('Части');assert.deepEqual(listShades(),[null,null,null]);
+  await click('Закрыть');
   get('.sc-title').dispatchEvent({type:'keydown',key:'Enter'});
-  type(input('Название части'),'Вступление');await click('Сиреневый');
-  await click('Применить');file.text+='изменено';
+  type(input('Название части'),'Вступление');await click('Применить');
+  assert.deepEqual(shades(),[null,null,null]);
+  file.text+='изменено';
   await click('Сохранить');await tick();await plugin.jobs;
   assert.match(get('.stce-error').textContent,/изменилась/);
   assert.equal(vault.writes.length,0);assert.equal(plugin.saved.length,1);
@@ -127,7 +143,7 @@ test('older plain labels are selectable, keep the old style and stop cross-secti
   await click('Такт Em');await click('Реприза');await click('Такт D');
   assert.match(get('.be-error').textContent,/одной части/);
   await click('Отмена');await click('Части');await click('Изменить часть 2 · Последний припев');
-  type(input('Название части'),'Кода');await click('Розовый');await click('Применить');await click('Сохранить');
+  type(input('Название части'),'Кода');await click('Применить');await click('Сохранить');
   assert.equal(file.text,note(source.replace('Последний припев','Кода')));
-  assert.deepEqual(shades(),['sky','rose']);
+  assert.deepEqual(shades(),['sky','mist']);
 });
