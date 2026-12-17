@@ -16,8 +16,8 @@ function decorateEditor(score,prefs,open){
 
 function openParts(root,prefs,source,index,done){
   const original=source, initial=Score.sectionLayout(source);
-  // Keep the last explicit grouping while the user moves a part across a
-  // chain. Temporarily separating two neighbours must not sever their link.
+  // Original indices identify repeat targets. Slots refer to the source at
+  // the last join or split so moving a row back restores its exact spelling.
   let order=initial.map((_,i)=>({original:i,slot:i}));
   let grouped=source, details=initial, selected, cancelPage;
   const shade=element(root,'div','shade');
@@ -45,59 +45,80 @@ function openParts(root,prefs,source,index,done){
     b.textContent=label;
     return b;
   }
-  function arrange(i,delta){
+  function join(i){
     try{
-      const target=i+delta;
-      const moved=order.slice();
-      [moved[i],moved[target]]=[order[target],order[i]];
-      const next=delta ? Score.reorderSections(grouped,moved.map(part=>part.slot))
-        : Score.joinSection(source,i,!details[i].joined);
+      const next=Score.joinSection(source,i,!details[i].joined);
       details=Score.sectionLayout(next);
-      order=moved;source=next;selected=target;
-      if(!delta){
-        grouped=source;
-        order.forEach((part,index)=>{part.slot=index;});
-      }
-      list(delta);
+      source=grouped=next;
+      order.forEach((part,index)=>{part.slot=index;});
+      selected=i;
+      list(0);
+    }catch(e){error.textContent=e.message;}
+  }
+  function move(rows,index,step){
+    try{
+      const target=index+step;
+      const moved=rows.slice();
+      [moved[index],moved[target]]=[rows[target],rows[index]];
+      const indices=moved.flat();
+      const nextOrder=indices.map(i=>order[i]);
+      const next=Score.reorderSections(grouped,nextOrder.map(part=>part.slot));
+      details=Score.sectionLayout(next);
+      source=next;order=nextOrder;
+      selected=indices.indexOf(rows[index][0]);
+      list(step);
     }catch(e){error.textContent=e.message;}
   }
   function list(delta){
     const scroll=body.scrollTop;
-    page('Части');
+    page('Форма');
     if(source!==original) top.prepend(action('Отмена',cancelPage,'plain'));
     const finish=source===original ? action('Закрыть',cancelPage)
       : action('Готово',()=>close({source},selected));
-    element(body,'div','color-copy',details.length>1
-      ? 'Стрелки меняют порядок частей. Нажмите на название, чтобы изменить его или добавить пометку.'
+    const rows=[];
+    for(const [i,part] of details.entries()){
+      if(!part.joined || !part.empty || !details[i-1]?.empty) rows.push([]);
+      rows.at(-1).push(i);
+    }
+    const canLink=details.some((part,i)=>part.empty && details[i-1]?.empty);
+    element(body,'div','color-copy',canLink
+      ? 'Цепочка справа соединяет строку со следующей. Цепочка между названиями разделяет их.'
       : 'Нажмите на название, чтобы изменить часть.');
     let focus;
-    for(const [i,{name,times,empty,joined}] of details.entries()){
-      const label=(i+1)+' · '+name;
-      if(joined || (empty && details[i-1]?.empty)){
-        const pair=element(body,'div','part-link');
-        const text=joined?'Разделить':'В одну строку';
-        const link=control(pair,'part-join',text+' · '+details[i-1].name+' и '+name,()=>arrange(i,0));
-        setIcon(link,joined?'unlink':'link');
-        element(link,'span','label',text);
-        link.setAttribute('aria-pressed',String(joined));
-        if(selected===i && delta===0) focus=link;
-      }
+    function link(parent,i){
+      const {name,joined}=details[i];
+      const label=(joined?'Разделить':'В одну строку')+' · '+details[i-1].name+' и '+name;
+      const b=control(parent,'part-join',label,()=>join(i));
+      b.title=label;
+      b.setAttribute('aria-pressed',String(joined));
+      setIcon(b,joined?'link-2':'link');
+      if(selected===i && delta===0) focus=b;
+    }
+    for(const [r,indices] of rows.entries()){
+      const first=indices[0], next=indices.at(-1)+1;
       const row=element(body,'div','part-row');
-      const b=control(row,'color-row','Изменить часть '+label,()=>form(i));
-      tint(b,groupColor(prefs,groupFor(name)));
-      element(b,'span','color-label',label+(times>1?' ×'+times:''));
-      symbol(b,'pencil');
-      if(selected===i) {
-        row.classList.add('stc-part-active');
-        focus??=b;
+      const members=element(row,'div','part-members');
+      const chain=indices.length>1;
+      if(chain) members.classList.add('stc-part-chain');
+      if(indices.includes(selected)) row.classList.add('stc-part-active');
+      for(const i of indices){
+        if(i!==first) link(members,i);
+        const {name,times}=details[i], label=(i+1)+' · '+name;
+        const b=control(members,'color-row','Изменить часть '+label,()=>form(i));
+        tint(b,groupColor(prefs,groupFor(name)));
+        element(b,'span','color-label',(chain?name:label)+(times>1?' ×'+times:''));
+        if(!chain) symbol(b,'pencil');
+        if(selected===i) focus??=b;
       }
+      if(details[next]?.empty && details[next-1].empty) link(row,next);
+      const label=(first+1)+' · '+indices.map(i=>details[i].name).join(' → ');
       if(details.length>1) for(const step of [-1,1]){
         const direction=step<0?'вверх':'вниз';
-        const move=control(row,'part-move','Переместить '+direction+' · '+label,()=>arrange(i,step));
-        move.title='Переместить '+direction;
-        setIcon(move,step<0?'arrow-up':'arrow-down');
-        move.disabled=!details[i+step];
-        if(selected===i && step===delta && !move.disabled) focus=move;
+        const b=control(row,'part-move','Переместить '+direction+' · '+label,()=>move(rows,r,step));
+        b.title='Переместить '+direction;
+        setIcon(b,step<0?'arrow-up':'arrow-down');
+        b.disabled=!rows[r+step];
+        if(selected===first && step===delta && !b.disabled) focus=b;
       }
     }
     // A return resolves to a preceding definition. Warn before committing if
@@ -107,24 +128,50 @@ function openParts(root,prefs,source,index,done){
       (affected.ref==null?'перед ним нет части с нужными аккордами.':'он ссылается на часть № '+(affected.ref+1)+'.');
     body.scrollTop=scroll;
     (focus||finish).focus({preventScroll:true});
-    focus?.scrollIntoView({block:'nearest'});
+    focus?.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  function formActions(submit){
+    const cancel=action('Отмена',cancelPage,'plain');
+    const apply=action('Применить',submit);
+    top.prepend(cancel);
+    panel.onkeydown=e=>{
+      if(e.isComposing || e.key!=='Enter' || !e.target.matches('input')) return;
+      e.preventDefault();e.stopPropagation();submit();
+    };
+    return apply;
+  }
+  function field(label,value,placeholder){
+    const row=element(body,'label','part-field');
+    element(row,'span','option-label',label);
+    const input=element(row,'input','filter');
+    input.type='text';input.value=value;input.placeholder=placeholder;
+    input.setAttribute('aria-label',label);input.autocomplete='off';
+    return input;
+  }
+  function cueForm(id){
+    page('Пометка');
+    panel.classList.add('stc-cue-edit');
+    const value=Score.cues(source)[id];
+    const submit=()=>apply(input.value);
+    formActions(submit);
+    const input=field('Пометка',value,'Текст пометки');
+    function apply(text){
+      try{
+        const next=Score.editCue(source,id,text);
+        close({source:next},text.trim()?index:undefined);
+      }catch(e){error.textContent=e.message;}
+    }
+    const remove=control(body,'cue-remove','Удалить пометку',()=>apply(''));
+    remove.textContent='Удалить пометку';
+    input.focus({preventScroll:true});
+    input.setSelectionRange(0,value.length);
   }
   function form(i){
     const adding=!details.length;
     const part=details[i]||{name:'',cue:'',times:1};
     page(adding?'Новая часть':'Часть '+(i+1));
     if(source!==original) cancelPage=()=>list();
-    const cancel=action('Отмена',cancelPage,'plain');
-    const apply=action('Применить',submit);
-    top.prepend(cancel);
-    const field=(label,value,placeholder)=>{
-      const row=element(body,'label','part-field');
-      element(row,'span','option-label',label);
-      const input=element(row,'input','filter');
-      input.type='text';input.value=value;input.placeholder=placeholder;
-      input.setAttribute('aria-label',label);input.autocomplete='off';
-      return input;
-    };
+    const apply=formActions(submit);
     const name=field('Название части',part.name,'Например, Куплет');
     const row=element(body,'div','option');
     element(row,'span','option-label','Число проходов');
@@ -152,13 +199,10 @@ function openParts(root,prefs,source,index,done){
         close({source:next},i);
       }catch(e){error.textContent=e.message;}
     }
-    panel.onkeydown=e=>{
-      if(e.isComposing || e.key!=='Enter' || !e.target.matches('input')) return;
-      e.preventDefault();e.stopPropagation();submit();
-    };
     apply.focus({preventScroll:true});
   }
-  if(!details.length) form(0);
+  if(Number.isInteger(index?.cue)) cueForm(index.cue);
+  else if(!details.length) form(0);
   else if(Number.isInteger(index) && details[index]) form(index);
   else list();
   return ()=>cancelPage();

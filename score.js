@@ -150,12 +150,12 @@
       }
       if (!sec) { sec=heading('',''); sections.push(sec); }
       const ops = [];
-      const cue = (text) => ({type:'note',text,line});
+      const cue = (text,start,kind) => ({type:'note',text,line,start,kind});
       const add = item => {ops.push(item); sec.items.push(item);};
       const lineStart = offset+raw.indexOf(s);
       const first = s.replace(/^(?:(?:[|:{}\s]+)|(?:\d+(?:,\d+)*:))+/, '').split(/[\s|:]/)[0];
       if (forceNote || (!isMusic(first) && !/^[|:{}]/.test(s))) {
-        const note=cue(s);sec.items.push(note);sec.ops.push(note);continue;
+        const note=cue(s,lineStart,'line');sec.items.push(note);sec.ops.push(note);continue;
       }
       const verbal = s.match(/\s+(?:(?:в|во)\s+)?(первый|второй|третий)\s+раз[.!]?$/i);
       if (verbal) {
@@ -180,8 +180,9 @@
           if (!isMusic(part[0])) break;
           len=part.index+part[0].length;
         }
-        if (!len) {add(cue(content));return;}
+        if (!len) {add(cue(content,start,'inline'));return;}
         const item={type:'bar',line,start,end:start+len,text:content.slice(0,len),cue:content.slice(len).trim()};
+        if(item.cue) item.cueStart=start+content.length-item.cue.length;
         bars.push(item);add(item);
       };
       // Capture adjacent bars too, e.g. A|:B|C:|D. A count following :| belongs to that group.
@@ -218,7 +219,70 @@
         part.ref=defs.get(ref)||defs.get(ref.replace(/\s+\d+$/,''));
       }
     }
-    return {sections,bars};
+    // Expanded repeats copy these indices from their source objects. Never
+    // locate an edit by rendered text: the same instruction can occur twice.
+    const cues=[];
+    let section=0;
+    for(const part of sections){
+      if(part.name){
+        if(part.cue) part.cueIndex=cues.push({kind:'heading',section,text:part.cue})-1;
+        section++;
+      }
+      for(const item of part.items){
+        if(item.type==='note') item.cueIndex=cues.push({kind:item.kind,start:item.start,text:item.text})-1;
+        else if(item.cue) item.cueIndex=cues.push({kind:'bar',start:item.cueStart,text:item.cue})-1;
+      }
+    }
+    return {sections,bars,cues};
+  }
+  const cueText=text=>text.replace(/^!+|!+$/g,'').trim()||text;
+  function editCue(source,index,value){
+    const before=parse(source);
+    const cue=before.cues[index];
+    if(!Number.isInteger(index) || !cue) throw Error('Пометка больше не найдена.');
+    if(typeof value!=='string' || /[\x00-\x08\x0a-\x1f\x7f\u2028\u2029]/.test(value))
+      throw Error('Введите пометку в одну строку.');
+    const text=value.trim(),old=cueText(cue.text);
+    if(text===old) return source;
+    // Preserve the original warning markers and spacing outside the visible text.
+    const offset=cue.text.indexOf(old);
+    const next=text?cue.text.slice(0,offset)+text+cue.text.slice(offset+old.length):'';
+    if(cue.kind==='heading') return editSection(source,cue.section,{cue:next});
+    let start=cue.start,end=start+cue.text.length;
+    if(!text){
+      if(cue.kind==='line'){
+        start=source.lastIndexOf('\n',start-1)+1;
+        const newline=source.indexOf('\n',end);
+        end=newline===-1?source.length:newline+1;
+        if(newline===-1 && start>0) start-=source[start-2]==='\r'?2:1;
+      } else {
+        start-=source.slice(0,start).match(/[ \t]*$/)[0].length;
+        if(cue.kind==='inline' && source[start-1]==='|' && source[start-2]!==':'){
+          const barline=source.slice(end).match(/^[ \t]*\|(?![:|])/);
+          if(barline) end+=barline[0].length;
+        }
+      }
+    }
+    const replace=body=>source.slice(0,start)+body+source.slice(end);
+    const headings=before.sections.filter(part=>part.name);
+    const expected=before.cues.slice();
+    if(text) expected[index]={...cue,text:next};
+    else expected.splice(index,1);
+    // Don't let a label such as "Intro", "C" or "x2" turn into new music.
+    function safe(result){
+      const after=parse(result);
+      const names=after.sections.filter(part=>part.name);
+      return after.cues.length===expected.length && after.cues.every((c,i)=>c.text===expected[i].text && c.kind===expected[i].kind)
+        && after.bars.length===before.bars.length && after.bars.every((b,i)=>b.text===before.bars[i].text)
+        && names.length===headings.length && names.every((part,i)=>part.name===headings[i].name);
+    }
+    const result=replace(next);
+    if(safe(result)) return result;
+    if(text && cue.kind==='line'){
+      const forced=source.slice(0,start)+next+' %t'+source.slice(end).replace(/^[ \t]+%c(?=[ \t]*(?:\r?\n|$))/i,'');
+      if(safe(forced)) return forced;
+    }
+    throw Error('Текст меняет разметку такта. Проверьте знаки повторов и тактовые черты.');
   }
   // Use the same ordered set of headings as the compact chart, omitting its
   // anonymous lead-in. Heading edits and whole-section moves share these indices.
@@ -522,10 +586,19 @@
     parent.appendChild(el);
     return el;
   }
-  function note(parent,s) {
+  function note(parent,s,onCue,index) {
     if (!s) return;
     const urgent=/!|стоп|stop|модуляц|вход баса|пауза/i.test(s);
-    node(parent,'span',urgent?'cue sc-warning':'cue',s.replace(/^!+|!+$/g,'')||s);
+    const el=node(parent,'span',urgent?'cue sc-warning':'cue',cueText(s));
+    if(!onCue || !Number.isInteger(index)) return;
+    el.setAttribute('role','button');
+    el.setAttribute('aria-label','Изменить пометку · '+el.textContent);
+    el.setAttribute('data-cue-index',String(index));
+    el.tabIndex=0;
+    el.onclick=e=>{e.stopPropagation();onCue(index);};
+    el.onkeydown=e=>{
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();el.onclick(e);}
+    };
   }
   const accidentals=s=>s.replace(/([A-H])b/g,'$1♭').replace(/#/g,'♯');
   // Keep the text intact, but let a condensed typeface size the sharp independently.
@@ -570,15 +643,10 @@
       const top=!expanded && items.some(b=>b.volta || b.count);
       items.forEach((b,i)=>{
         const selected=selectedOffsets.has(b.start);
-        const el=node(row,onBar?'button':'div','bar');
+        // A bar with a cue has two sibling controls, never nested buttons.
+        const separate=onBar && opts.onCue && b.cue;
+        const el=node(row,onBar && !separate?'button':'div','bar');
         const text=shifted(b.text,steps,spell);
-        if (onBar) {
-          el.type='button';
-          el.dataset.start=String(b.start);
-          el.setAttribute('aria-label','Такт '+text);
-          el.setAttribute('aria-pressed',String(selected));
-          el.addEventListener('click',()=>onBar(barData(b)));
-        }
         if (selected) el.classList.add('sc-selected');
         if (top) {
           const cap=node(el,'span','cap');
@@ -592,7 +660,15 @@
           }
           if (b.count) node(cap,'span','times','×'+b.count);
         }
-        const label=node(el,'span','notes');
+        const label=node(el,separate?'button':'span','notes');
+        if (onBar) {
+          const button=separate?label:el;
+          button.type='button';
+          button.dataset.start=String(b.start);
+          button.setAttribute('aria-label','Такт '+text);
+          button.setAttribute('aria-pressed',String(selected));
+          button.addEventListener('click',()=>onBar(barData(b)));
+        }
         if (!expanded && b.begin) label.classList.add('sc-start');
         if (!expanded && b.finish) label.classList.add('sc-end');
         if (!expanded && i && items[i-1].finish) label.classList.add('sc-after');
@@ -602,7 +678,7 @@
         const reserve=!expanded && (b.begin || b.finish) ? 18 : 8;
         label.style.setProperty('--sc-fit','calc((100cqw / '+cols+' - '+reserve+'px) / '+Math.max(1,weight.toFixed(2))+')');
         tokens.forEach(t=>drawToken(label,t));
-        if (b.cue) note(el,b.cue);
+        if (b.cue) note(el,b.cue,opts.onCue,b.cueIndex);
       });
     };
     // Expanded references can have bars even when their source is only a title.
@@ -623,14 +699,14 @@
         const title=node(block,'div','heading');
         node(title,'span','title',sec.name);
         if (!expanded && sec.times>1) node(title,'span','repeat','×'+sec.times);
-        note(block,sec.cue);
+        note(block,sec.cue,opts.onCue,sec.cueIndex);
       }
       let row=[];
       const flush=()=>{renderRow(block,row);row=[];};
       for (let ix=0;ix<sec.items.length;ix++) {
         const item=sec.items[ix];
         if (item.type==='note') {
-          flush();note(block,item.text);continue;
+          flush();note(block,item.text,opts.onCue,item.cueIndex);continue;
         }
         const last=row.at(-1);
         // Keep short adjacent endings side by side only when both fit in full.
@@ -652,6 +728,7 @@
   }
   globalThis.Score=Object.freeze({
     render,transpose,normalizeKey,transposeKey,editSection,sectionLayout,joinSection,reorderSections,
+    editCue,cues:source=>parse(source).cues.map(cue=>cueText(cue.text)),
     sections:source=>namedSections(source).map(sectionData),
     bars:source=>parse(source).bars.map(barData),
     expand:source=>played(parse(source)).sections.flatMap(sec=>sec.items.filter(it=>it.type==='bar').map(it=>it.text))

@@ -73,9 +73,11 @@ module.exports = class Stagecharts extends Plugin {
       wrap.append(host,bar);el.appendChild(wrap);
       const file=this.app.vault.getAbstractFileByPath(ctx.sourcePath);
       const meta=file?this.app.metadataCache.getFileCache?.(file)?.frontmatter:null;
+      const launch=(mode,initial)=>this.launch(file,mode,ctx.getSectionInfo?.(el)?.lineStart,source,initial);
       const paint=()=>{
         wrap.dataset.theme=this.data.theme||'auto';
         Score.render(host,source,{fontSize:this.data.size,columns:this.data.cols,key:meta?.key||'',
+          onCue:file?cue=>launch('edit',{cue}):null,
           decorate:score=>decorate(score,this.data)});
       };
       paint();
@@ -92,14 +94,13 @@ module.exports = class Stagecharts extends Plugin {
         setIcon(sym,icon);b.append(sym,label);
         b.onclick=async event=>{
           event.stopPropagation();
-          const line=ctx.getSectionInfo(el)?.lineStart;
-          await this.launch(file,mode,line,source);
+          await launch(mode);
         };
         bar.appendChild(b);
       }
     });
   }
-  async launch(file,mode='open',line,inlineSource){
+  async launch(file,mode='open',line,inlineSource,initial){
     if (this.active) return;
     if (!file) return new Notice('Откройте заметку с песней или треклистом. Папку можно запустить через её меню.');
     const request=++this.request;
@@ -113,6 +114,7 @@ module.exports = class Stagecharts extends Plugin {
         else if (line===undefined || !matches.includes(t.block))
           throw Error('Откройте редактор из заметки и выберите нужный блок.');
       }
+      set.initial=initial;
       this.active=new Stage(this,set);
       this.active.open();
     } catch(error) {

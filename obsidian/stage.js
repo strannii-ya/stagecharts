@@ -10,6 +10,7 @@ const {fontPicker} = require('./fonts');
 const pretty = s => s.replace('#','♯').replace('b','♭');
 const delta = n => n>0?'+'+n:String(n).replace('-','−');
 const clamp=(n,min,max,def)=>Number.isInteger(n)?Math.min(max,Math.max(min,n)):def;
+const pageStep=n=>clamp(n,50,100,80);
 const themes=['auto','light','dark'];
 // A set-list alias may shorten the title while the file still names the artist.
 function trackHeading(track){
@@ -91,6 +92,7 @@ class Stage extends Modal {
     this.root=this.contentEl;
     const d=plugin.data;
     Object.assign(this,viewSettings(d));
+    this.pageStep=pageStep(d.pageStep);
     this.suppressClickUntil=0;
     this.pageFrame=null;
     this.theme=themes.includes(d.theme)?d.theme:'auto';
@@ -113,7 +115,7 @@ class Stage extends Modal {
     this.keepAwake();
     this.render();
     const missing=this.set.tracks.filter(t=>t.error).length;
-    if (this.set.mode==='edit') {this.firstEdit=true;this.edit();}
+    if (this.set.mode==='edit') {this.firstEdit=true;this.edit(this.set.initial);}
     else if (missing && this.set.tracks.length>1) this.queue();
     if (this.set.kind==='single') this.connectFolder();
   }
@@ -170,9 +172,7 @@ class Stage extends Modal {
     const h=view.clientHeight, max=view.scrollHeight-h;
     if (h<=0 || max<=0) return;
     const direction=y<view.getBoundingClientRect().top+h/2?-1:1;
-    // Keep at least 10% of the previous page, more for large chords in landscape.
-    const overlap=Math.min(h*.2,Math.max(h*.1,this.size*1.17+this.rowGap));
-    const step=Math.round(h-overlap);
+    const step=Math.round(h*this.pageStep/100);
     const from=Math.max(0,Math.min(max,view.scrollTop));
     const to=Math.max(0,Math.min(max,from+direction*step));
     if (from===to) return;
@@ -264,6 +264,7 @@ class Stage extends Modal {
     Score.render(holder,this.block.source,{
       fontSize:this.size,columns:this.cols,expanded:this.expanded,
       key:this.block.key,semitones:this.shift(),
+      onCue:edit && (cue=>edit({cue})),
       decorate:score=>decorate(score,prefs,edit)
     });
   }
@@ -425,7 +426,7 @@ class Stage extends Modal {
   options(){
     const original=this.block?.key||'';
     const panel=this.sheet('Тональность и вид','options',()=>{
-      Object.assign(this.plugin.data,this.appearance);
+      Object.assign(this.plugin.data,this.appearance,{pageStep:this.pageStep});
       this.plugin.persist();
       this.render(this.view.scrollTop);
     });
@@ -476,15 +477,21 @@ class Stage extends Modal {
     adjust('size','Размер аккордов','аккорды',16,44);
     adjust('rowGap','Межстрочный интервал','интервал',0,20);
     const font=fontPicker(body,this,preview);
-    const lines=add(body,'label','option');
-    lines.classList.add('stc-line-control');
-    const title='Прозрачность линий';
-    add(lines,'span','option-label',title);
-    const amount=add(lines,'span','line-value');
-    const slider=add(lines,'input','line-slider');
-    slider.type='range';slider.min='0';slider.max='100';slider.step='1';
-    slider.setAttribute('aria-label',title);
-    slider.value=String(this.rowLineTransparency);
+    const range=(name,title,min,value,hint)=>{
+      const row=add(body,'label','option');
+      row.classList.add('stc-range-control');
+      const label=add(row,'span','option-label',title);
+      if(hint) add(label,'span','sample',hint);
+      const amount=add(row,'span',name+'-value');
+      amount.classList.add('stc-range-value');
+      const slider=add(row,'input',name+'-slider');
+      slider.classList.add('stc-range-slider');
+      slider.type='range';slider.min=String(min);slider.max='100';slider.step='1';
+      slider.setAttribute('aria-label',title);
+      slider.value=String(value);
+      return {amount,slider};
+    };
+    const {amount,slider}=range('line','Прозрачность линий',0,this.rowLineTransparency);
     const showAmount=()=>{
       const percent=this.rowLineTransparency;
       amount.textContent=percent===100?'100% · выкл.':percent+'%';
@@ -541,6 +548,16 @@ class Stage extends Modal {
     segments('Тактов в строке',[2,3,4,6,8].map(n=>[n,String(n)]),()=>this.cols,n=>this.cols=n);
     segments('Повторы',[[false,'Знаки'],[true,'Развернуть']],()=>this.expanded,n=>this.expanded=n);
     segments('Тема',[['auto','Авто'],['light','Светлая'],['dark','Тёмная']],()=>this.theme,n=>this.theme=n);
+    const page=range('page','Шаг перелистывания',50,this.pageStep,'По тапу в полноэкранном режиме');
+    const showStep=()=>{
+      page.amount.textContent=this.pageStep+'%';
+      page.slider.setAttribute('aria-valuetext',this.pageStep+'% экрана');
+    };
+    showStep();
+    page.slider.oninput=()=>{
+      this.pageStep=pageStep(Number(page.slider.value));
+      showStep();
+    };
     const resetView=button(body,'Вернуть стандартный вид','rotate-ccw',()=>{
       Object.assign(this,viewSettings());
       font.value=this.chordFont;

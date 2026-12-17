@@ -9,7 +9,8 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
   const doc = host.ownerDocument;
   let current = { source, key };
   let dismissParts;
-  if(parts) layout={...layout,decorate:score=>decorateEditor(score,parts.prefs,editPart)};
+  if(parts) layout={...layout,onCue:cue=>editPart({cue}),
+    decorate:score=>decorateEditor(score,parts.prefs,editPart)};
   let mode = 'bars', bars, input, preview, lastTyped = 0, busy = false, asking = false;
   const past = [], future = [];
   const positions = { bars: 0, text: 0 };
@@ -40,12 +41,12 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
   const exit = button(top, 'icon', 'Закрыть редактор', cancel, 'x');
   const name = add(top, 'strong', 'name', title || 'Цифровка');
   name.title = name.textContent;
-  const sections=parts && button(top,'parts','Части',()=>editPart());
+  const sections=parts && button(top,'parts','Форма',()=>editPart());
   if (sections) {
     const icon=doc.createElement('span');
     setIcon(icon,'list');
     sections.prepend(icon);
-    sections.title='Изменить части';
+    sections.title='Изменить форму песни';
   }
   const save = button(top, 'save', 'Сохранить', submit);
 
@@ -120,6 +121,13 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
     if (dismissParts || busy || asking || bars?.flush()===false) return;
     rememberPosition();
     const from=doc.activeElement;
+    function reveal(target){
+      const el=Number.isInteger(target?.cue)
+        ? work.querySelector('[data-cue-index="'+target.cue+'"]')
+        : work.querySelectorAll('.sc-title')[target];
+      el?.scrollIntoView({block:'nearest'});
+    }
+    if(Number.isInteger(index?.cue)) reveal(index);
     body.inert=true;
     dismissParts=openParts(root,parts.prefs,current.source,index,(patch,edited)=>{
       dismissParts=null;
@@ -127,7 +135,7 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
       if(patch){
         change(patch);
         draw();
-        if (mode==='bars') work.querySelectorAll('.sc-title')[edited]?.scrollIntoView({block:'nearest'});
+        if (edited!==undefined) reveal(edited);
       }
       (from?.isConnected && body.contains(from)?from:sections).focus({preventScroll:true});
     });
@@ -236,7 +244,7 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
     }
   });
   draw();
-  if(Number.isInteger(parts?.initial)) editPart(parts.initial);
+  if(parts?.initial!==undefined) editPart(parts.initial);
   return { cancel };
 }
 

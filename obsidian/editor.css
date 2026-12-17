@@ -249,19 +249,25 @@
 .stc-root .stc-parts .stc-part-row {
   display:flex; align-items:center; gap:3px; margin-block:5px;
 }
-.stc-root .stc-parts .stc-part-row .stc-color-row {
+/* Long chains scroll independently of the row's fixed controls. */
+.stc-root .stc-part-members {
+  display:flex; flex:1; min-width:0; align-items:center;
+  overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:thin;
+}
+.stc-root .stc-parts .stc-part-members .stc-color-row {
   flex:1; min-width:0; margin:0; padding:10px; background:var(--wash,var(--paper));
 }
+.stc-root .stc-parts .stc-part-chain .stc-color-row {
+  flex:1 0 auto; width:auto; min-width:44px; max-width:100%;
+  padding:8px 6px; font-size:14px; text-align:center;
+}
 .stc-root .stc-part-row.stc-part-active .stc-color-row {box-shadow:inset 0 0 0 1.5px currentColor}
-.stc-root .stc-parts button.stc-part-move {
+.stc-root .stc-parts button.stc-part-move,
+.stc-root .stc-parts button.stc-part-join {
   flex:none; width:44px; height:44px; padding:0; color:var(--accent); background:var(--soft);
 }
-.stc-root .stc-part-link {display:flex; align-items:center; gap:6px; justify-content:center}
-.stc-root .stc-part-link::before,.stc-root .stc-part-link::after {content:"";flex:1;height:1px;background:var(--line)}
-.stc-root .stc-parts button.stc-part-join {
-  --icon-size:16px; font-size:14px; min-height:40px; color:var(--accent); padding-inline:12px;
-}
-.stc-root .stc-parts button.stc-part-join[aria-pressed=true] {background:var(--soft)}
+.stc-root .stc-parts button.stc-part-join {--icon-size:18px; background:transparent}
+.stc-root .stc-part-chain button.stc-part-join {min-width:36px; width:36px}
 .stc-root .stc-parts .stc-part-field {display:block;padding:7px 0}
 .stc-root .stc-parts input.stc-filter {display:block;margin:5px 0 0}
 .stc-root .stc-parts .stc-option {border-block:1px solid var(--line); padding-block:6px}
@@ -282,4 +288,20 @@
   .stc-root .stc-editor button.stce-parts span {display:none}
   .stc-root .stc-editor .stce-top {gap:2px}
   .stc-root .stc-parts .stc-panel-top button {font-size:14px}
+}
+
+/* Cues remain plain text on stage. In the editor a cue has its own tap
+   target, independent from the chord directly above it. */
+.stc-root .sc-cue[role="button"] {cursor:pointer; touch-action:manipulation}
+.stc-root .sc-cue[role="button"]:focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+.stc-root .stc-editor .sc-cue[role="button"] {padding-block:5px;min-height:32px}
+.stc-root .stc-editor .sc-bar button.sc-notes {
+  color:inherit; background:none; border:0; margin:0; box-shadow:none;
+  white-space:normal; border-radius:0; height:auto; padding-block:0;
+  cursor:pointer; touch-action:manipulation;
+}
+.stc-root .stc-cue-edit .stc-part-field .stc-option-label {display:none}
+.stc-root .stc-cue-edit button.stc-cue-remove {width:100%;color:var(--danger)}
+@media(hover:hover){
+  .stc-root .sc-cue[role="button"]:hover {text-decoration:underline; text-underline-offset:3px}
 }

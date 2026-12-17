@@ -28,11 +28,12 @@ test.afterEach(()=>{
   document.body.replaceChildren();notices.length=0;
 });
 
-test('Parts edits the heading, count and cue and recolors the linked return on undo and redo',async()=>{
+test('Form edits the heading, count and cue and recolors the linked return on undo and redo',async()=>{
   const {file,plugin,vault}=await start();
   await click('Редактировать');
   assert.equal(all('.stc-part-pencil').length,3);
-  await click('Части');
+  await click('Форма');
+  assert.equal(get('.stc-parts .stc-panel-h').textContent,'Форма');
   assert.deepEqual(listShades(),['sky','rose','sky']);
   assert.equal(get('.stc-color-name'),null);
   await click('Изменить часть 1 · Куплет');
@@ -68,7 +69,7 @@ test('automatic colors follow the local editor draft and leave a discarded or un
   all('.sc-title')[2].click();
   type(input('Название части'),'Сигнал');await click('Применить');
   assert.deepEqual(shades(),['mint','rose',null]);
-  await click('Части');
+  await click('Форма');
   assert.deepEqual(listShades(),['mint','rose',null]);
   await click('Закрыть');
   await click('Закрыть редактор');await click('Не сохранять');
@@ -79,7 +80,7 @@ test('automatic colors follow the local editor draft and leave a discarded or un
   assert.deepEqual(shades(),['mint','sand','mint']);
   await click('Отменить правку');
   assert.deepEqual(shades(),['mint','rose','mint']);
-  await click('Части');
+  await click('Форма');
   await click('Изменить часть 3 · Куплет');
   await click('Применить');await click('Сохранить');await plugin.jobs;
   assert.equal(vault.writes.length,0); assert.equal(file.text,note(demo));
@@ -115,7 +116,7 @@ test('disabled colors still allow heading edits, with validation, Escape and saf
   type(input('Название части'),'[Куплет]');await click('Применить');
   assert.match(get('.stc-part-error').textContent,/скобок/);
   modal().close();assert(get('.stc-editor'));assert(!get('.stc-parts'));
-  await click('Части');assert.deepEqual(listShades(),[null,null,null]);
+  await click('Форма');assert.deepEqual(listShades(),[null,null,null]);
   await click('Закрыть');
   get('.sc-title').dispatchEvent({type:'keydown',key:'Enter'});
   type(input('Название части'),'Вступление');await click('Применить');
@@ -129,7 +130,7 @@ test('disabled colors still allow heading edits, with validation, Escape and saf
 
 test('a chart without sections can acquire its first heading without losing any measures',async()=>{
   const {file}=await start('Am | C\nG | F');
-  await click('Редактировать');await click('Части');
+  await click('Редактировать');await click('Форма');
   type(input('Название части'),'INTRO');await click('Применить');
   assert.deepEqual(names(),['INTRO']);assert.deepEqual(shades(),['mint']);
   await click('Сохранить');assert.equal(file.text,note('[INTRO]\nAm | C\nG | F'));
@@ -142,7 +143,7 @@ test('older plain labels are selectable, keep the old style and stop cross-secti
   await click('Редактировать');
   await click('Такт Em');await click('Реприза');await click('Такт D');
   assert.match(get('.be-error').textContent,/одной части/);
-  await click('Отмена');await click('Части');await click('Изменить часть 2 · Последний припев');
+  await click('Отмена');await click('Форма');await click('Изменить часть 2 · Последний припев');
   type(input('Название части'),'Кода');await click('Применить');await click('Сохранить');
   assert.equal(file.text,note(source.replace('Последний припев','Кода')));
   assert.deepEqual(shades(),['sky','mist']);

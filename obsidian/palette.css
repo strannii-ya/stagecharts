@@ -72,24 +72,26 @@
   top:min(-1px,calc((var(--sc-row-gap,3px) + 1px) / -2));
   border-top:1px solid var(--stc-contrast-line); opacity:var(--stc-line-opacity);
 }
-.stc-root .stc-line-control {gap:0; padding:10px 0 0}
-.stc-root .stc-line-value {font-size:14px; font-weight:600; color:var(--accent); font-variant-numeric:tabular-nums}
-.stc-root input.stc-line-slider[type=range] {
+.stc-root .stc-range-control {gap:0; padding:10px 0 0}
+.stc-root .stc-range-value {font-size:14px; font-weight:600; color:var(--accent); font-variant-numeric:tabular-nums}
+.stc-root input.stc-range-slider[type=range] {
   flex:0 0 100%; width:100%; min-width:0; margin:0; padding:0; height:44px;
   background:transparent; box-shadow:none; border:none; cursor:pointer; touch-action:pan-y;
   accent-color:var(--accent); -webkit-appearance:none; appearance:none;
 }
-.stc-root input.stc-line-slider[type=range]::-webkit-slider-runnable-track {
-  height:6px; border-radius:4px;
-  background:linear-gradient(to right,var(--stc-contrast-line),transparent);
+.stc-root input.stc-range-slider[type=range]::-webkit-slider-runnable-track {
+  height:6px; border-radius:4px; background:var(--line);
   box-shadow:inset 0 0 0 1px var(--line);
 }
-.stc-root input.stc-line-slider[type=range]::-webkit-slider-thumb {
+.stc-root input.stc-line-slider[type=range]::-webkit-slider-runnable-track {
+  background:linear-gradient(to right,var(--stc-contrast-line),transparent);
+}
+.stc-root input.stc-range-slider[type=range]::-webkit-slider-thumb {
   -webkit-appearance:none; top:0; margin-top:-9px; height:24px; width:24px;
   border-radius:50%; background:var(--accent); border:2px solid var(--panel);
   box-shadow:0 1px 4px rgb(0 0 0 / .24); cursor:pointer; transition:none;
 }
-.stc-root input.stc-line-slider[type=range]:focus-visible {outline:2px solid var(--accent); outline-offset:-2px}
+.stc-root input.stc-range-slider[type=range]:focus-visible {outline:2px solid var(--accent); outline-offset:-2px}
 .stc-root button.stc-open-colors {
   width:100%; min-height:53px; gap:9px; font-size:15px;
   border-top:1px solid var(--line);border-radius:0; padding-inline:0;

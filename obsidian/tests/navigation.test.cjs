@@ -29,8 +29,9 @@ const screen=(height=600,length=3000)=>{
   view.getBoundingClientRect=()=>({top:80,height,bottom:80+height});
   return view;
 };
-async function open(set=false){
+async function open(set=false,saved){
   const plugin=loadPlugin(process.env.PLUGIN_DIR);
+  if(saved) plugin.saved.push(saved);
   const {vault,workspace}=plugin.app;
   const chart='~~~stagecharts\n[Куплет]\n'+'Em | C | D | G\n'.repeat(60)+'~~~';
   const single=vault.add('One.md',chart);
@@ -62,12 +63,12 @@ test('the two halves turn one overlapping page only in focus mode, with no synth
   frame();frame(100);
   const first=view.scrollTop;
   frame(100);
-  assert(first>0 && first<view.scrollTop && view.scrollTop<540);
+  assert(first>0 && first<view.scrollTop && view.scrollTop<480);
   frame(200);
-  assert.equal(view.scrollTop,540);
+  assert.equal(view.scrollTop,480);
   assert.equal(pending(),0);
-  tap(chord,430,4,2);settle();assert.equal(view.scrollTop,1080);
-  tap(chord,120);settle();assert.equal(view.scrollTop,540);
+  tap(chord,430,4,2);settle();assert.equal(view.scrollTop,960);
+  tap(chord,120);settle();assert.equal(view.scrollTop,480);
   tap(find('.stc-song'),55);settle();assert.equal(view.scrollTop,0);
   tap(chord,120);settle();assert.equal(view.scrollTop,0);
   view.scrollTop=2300;tap(chord,485);settle();assert.equal(view.scrollTop,2400);
@@ -79,12 +80,57 @@ test('the two halves turn one overlapping page only in focus mode, with no synth
 test('desktop clicks use the current reader size and stop at both ends',async()=>{
   await open();await click('Скрыть управление');
   const view=screen();
-  mouse(view,640);settle();assert.equal(view.scrollTop,540);
+  mouse(view,640);settle();assert.equal(view.scrollTop,480);
   mouse(view,150);settle();assert.equal(view.scrollTop,0);
   screen(240,1100);mouse(view,270);settle();
-  assert(view.scrollTop>=192 && view.scrollTop<216);
+  assert.equal(view.scrollTop,192);
   mouse(view,90);settle();assert.equal(view.scrollTop,0);
   screen(750,750);mouse(view,660);settle();assert.equal(view.scrollTop,0);
+});
+
+test('page step uses 50–100% of the current viewport and persists independently of the standard view',async()=>{
+  const plugin=await open();
+  const slider=()=>find('input.stc-page-slider');
+  for(const [before,percent] of [[80,50],[50,100],[100,73]]){
+    await click('Тональность и вид');
+    const control=slider(),song=find('.stc-paper .sc-score'),saveCount=plugin.saved.length;
+    assert.equal(control.getAttribute('aria-label'),'Шаг перелистывания');
+    assert.deepEqual([control.type,control.min,control.max,control.step],['range','50','100','1']);
+    assert.equal(control.value,String(before));
+    control.value=String(percent);control.dispatchEvent({type:'input'});
+    assert.equal(find('.stc-page-value').textContent,percent+'%');
+    assert.equal(control.getAttribute('aria-valuetext'),percent+'% экрана');
+    assert.equal(find('.stc-paper .sc-score'),song);
+    assert.equal(plugin.saved.length,saveCount);
+    await click('Вернуть стандартный вид');
+    assert.equal(slider().value,String(percent));
+    await click('Готово');await plugin.jobs;
+    assert.equal(plugin.saved.at(-1).pageStep,percent);
+    await click('Скрыть управление');
+    const view=screen(591);
+    tap(view,600);settle();
+    assert.equal(view.scrollTop,Math.round(591*percent/100));
+    tap(view,100);settle();
+    assert.equal(view.scrollTop,0);
+    await click('Показать управление');
+  }
+  const data=plugin.saved.at(-1);
+  assert.equal(plugin.app.vault.writes.length,0);
+  plugin.unload();
+  await open(true,data);await click('Скрыть управление');
+  await click('Следующая песня');
+  tap(screen(),600);settle();assert.equal(reader().scrollTop,438);
+});
+
+test('invalid stored page steps clamp to limits or fall back to 80%',async()=>{
+  for(const [pageStep,expected] of [[0,50],[999,100],[null,80],['90',80],[60.5,80]]){
+    const plugin=await open(false,{pageStep});
+    await click('Тональность и вид');
+    assert.equal(find('.stc-page-slider').value,String(expected));
+    await click('Готово');await click('Скрыть управление');
+    tap(screen(),600);settle();assert.equal(reader().scrollTop,6*expected);
+    plugin.unload();
+  }
 });
 
 test('drags, cancelled touches, pinch, hold and manual scroll do not cause a page turn',async()=>{
@@ -118,12 +164,12 @@ test('swiping a set changes songs without paging, and queue and exit controls st
   assert.equal(stage().idx,1);
   const view=screen();
   mouse(view,520);settle();assert.equal(view.scrollTop,0);
-  tap(view,520);settle();assert.equal(view.scrollTop,540);
+  tap(view,520);settle();assert.equal(view.scrollTop,480);
   tap(btn('Сет-лист'),709);await click('Сет-лист');
-  assert(find('.stc-setlist'));assert.equal(view.scrollTop,540);
-  tap(view,160);settle();assert.equal(view.scrollTop,540);
+  assert(find('.stc-setlist'));assert.equal(view.scrollTop,480);
+  tap(view,160);settle();assert.equal(view.scrollTop,480);
   await click('Готово');tap(btn('Показать управление'),709);
-  assert.equal(view.scrollTop,540);
+  assert.equal(view.scrollTop,480);
   tap(view,160,103,0);settle();assert.equal(stage().idx,0);assert.equal(reader().scrollTop,0);
 });
 
@@ -133,13 +179,13 @@ test('a reverse tap starts at the visible position and replaces the previous ani
   view.scrollTop=800;
   tap(view,600);frame();frame(180);
   const middle=view.scrollTop;
-  assert(middle>800 && middle<1340);
+  assert(middle>800 && middle<1280);
   tap(view,120);
   assert.equal(view.scrollTop,middle);
   assert.equal(pending(),1);
   frame();frame(120);
-  assert(view.scrollTop<middle && view.scrollTop>middle-540);
-  frame(280);assert.equal(view.scrollTop,middle-540);
+  assert(view.scrollTop<middle && view.scrollTop>middle-480);
+  frame(280);assert.equal(view.scrollTop,middle-480);
   assert.equal(pending(),0);
 });
 
@@ -174,7 +220,7 @@ test('the reduced motion preference keeps immediate paging in both directions',a
   t.mock.method(document.defaultView,'matchMedia',query=>({matches:query==='(prefers-reduced-motion: reduce)'}));
   await open();await click('Скрыть управление');
   const view=screen();
-  tap(view,600);assert.equal(view.scrollTop,540);
+  tap(view,600);assert.equal(view.scrollTop,480);
   tap(view,120);assert.equal(view.scrollTop,0);
   assert.equal(pending(),0);
 });

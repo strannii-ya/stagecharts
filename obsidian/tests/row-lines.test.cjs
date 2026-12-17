@@ -18,9 +18,10 @@ async function open(t,data={}){
   return p;
 }
 function slider(){
-  const controls=root().querySelectorAll('input').filter(el=>(el.type||el.getAttribute('type'))==='range');
+  const controls=root().querySelectorAll('input.stc-line-slider');
   assert.equal(controls.length,1);
   const el=controls[0];
+  assert.equal(el.type,'range');
   assert.equal(el.getAttribute('aria-label'),'Прозрачность линий');
   assert.deepEqual(['min','max','step'].map(k=>String(el[k]??el.getAttribute(k))),['0','100','1']);
   return el;
