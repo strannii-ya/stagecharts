@@ -87,7 +87,7 @@
 .stc-root button.stc-settings {width:42px; background:var(--soft); color:var(--accent)}
 .stc-root .stc-reader {
   flex:1 1 auto; min-height:0; overflow-x:hidden; overflow-y:auto;
-  overscroll-behavior:contain; touch-action:pan-y pinch-zoom;
+  overscroll-behavior:contain; touch-action:pan-y pinch-zoom; scroll-behavior:auto;
   outline:none; -webkit-overflow-scrolling:touch;
 }
 .stc-root .stc-score {

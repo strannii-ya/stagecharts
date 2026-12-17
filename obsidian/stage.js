@@ -35,18 +35,12 @@ function navigation(stage,view,player) {
   let start=null;
   const ignored=e=>player.done || player.view!==view || player.overlay || player.editing ||
     e.target.closest?.('button,a,input,select,textarea,[role="button"],.stc-footer');
-  const page=y=>{
-    if (!player.focusMode || !Number.isFinite(y)) return;
-    const h=view.clientHeight;
-    const max=view.scrollHeight-h;
-    if (h<=0 || max<=0) return;
-    const direction=y<view.getBoundingClientRect().top+h/2?-1:1;
-    // At least 10% overlap, with extra space for large chords in landscape.
-    const overlap=Math.min(h*.2,Math.max(h*.1,player.size*1.17+player.rowGap));
-    const top=Math.max(0,Math.min(max,view.scrollTop));
-    view.scrollTop=Math.max(0,Math.min(max,top+direction*Math.round(h-overlap)));
-  };
+  const interrupt=()=>player.stopPageTurn();
+  stage.addEventListener('wheel',interrupt,{passive:true});
+  stage.addEventListener('pointerdown',interrupt,{passive:true});
+  view.addEventListener('keydown',interrupt);
   stage.addEventListener('touchstart',e=>{
+    interrupt();
     start=null;
     if (ignored(e) || e.touches.length!==1) return;
     const t=e.touches[0];
@@ -68,11 +62,11 @@ function navigation(stage,view,player) {
     const dx=e.changedTouches[0].clientX-p.x,dy=e.changedTouches[0].clientY-p.y;
     if (p.inChart && elapsed<=800 && scroll<=10 && Math.abs(dx)>65 && Math.abs(dx)>1.65*Math.abs(dy)) {
       player.go(dx<0?1:-1);
-    } else if (p.tap && elapsed<400 && scroll<=2 && Math.hypot(dx,dy)<=10) page(p.y);
+    } else if (p.tap && elapsed<400 && scroll<=2 && Math.hypot(dx,dy)<=10) player.turnPage(p.y);
   },{passive:true});
   stage.addEventListener('click',e=>{
     if (ignored(e) || e.defaultPrevented || e.button>0 || Date.now()<player.suppressClickUntil) return;
-    page(e.clientY);
+    player.turnPage(e.clientY);
   });
 }
 
@@ -88,6 +82,7 @@ class Stage extends Modal {
     this.chordFont=d.chordFont || 'system';
     this.chordAlign=chordAlign(d.chordAlign);
     this.suppressClickUntil=0;
+    this.pageFrame=null;
     this.cols=[2,3,4,6,8].includes(d.cols)?d.cols:4;
     this.theme=themes.includes(d.theme)?d.theme:'auto';
     this.expanded=false;
@@ -95,7 +90,7 @@ class Stage extends Modal {
     this.overlay=null;
     this.editing=null;
     this.done=false;
-    this.onVisibility=()=>this.keepAwake();
+    this.onVisibility=()=>this.contentEl.ownerDocument.hidden?this.stopPageTurn():this.keepAwake();
     this.scope.register([], 'ArrowRight',event=>this.arrow(event,1));
     this.scope.register([], 'ArrowLeft',event=>this.arrow(event,-1));
     this.modalEl.classList.add('stc-modal');
@@ -135,11 +130,48 @@ class Stage extends Modal {
     this.done=true;super.close();
   }
   onClose(){
+    this.stopPageTurn();
     this.done=true;
     this.contentEl.ownerDocument.removeEventListener('visibilitychange',this.onVisibility);
     if (this.lock) this.lock.release().catch(()=>{});
     this.root.replaceChildren();
     if (this.plugin.active===this) this.plugin.active=null;
+  }
+  stopPageTurn(){
+    if (this.pageFrame===null) return;
+    this.contentEl.ownerDocument.defaultView.cancelAnimationFrame(this.pageFrame);
+    this.pageFrame=null;
+  }
+  turnPage(y){
+    if (!this.focusMode || !Number.isFinite(y)) return;
+    this.stopPageTurn();
+    const view=this.view, win=view.ownerDocument.defaultView;
+    const h=view.clientHeight, max=view.scrollHeight-h;
+    if (h<=0 || max<=0) return;
+    const direction=y<view.getBoundingClientRect().top+h/2?-1:1;
+    // Keep at least 10% of the previous page, more for large chords in landscape.
+    const overlap=Math.min(h*.2,Math.max(h*.1,this.size*1.17+this.rowGap));
+    const step=Math.round(h-overlap);
+    const from=Math.max(0,Math.min(max,view.scrollTop));
+    const to=Math.max(0,Math.min(max,from+direction*step));
+    if (from===to) return;
+    if (!win?.requestAnimationFrame || win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      view.scrollTop=to;
+      return;
+    }
+    // A short remaining distance should take less time than a full page.
+    const duration=160+240*Math.abs(to-from)/step;
+    let began;
+    const tick=now=>{
+      this.pageFrame=null;
+      if (!view.isConnected || view!==this.view || view.clientHeight!==h) return;
+      began??=now;
+      const t=Math.min(1,(now-began)/duration);
+      const eased=t*t*(3-2*t);
+      view.scrollTop=t===1?to:from+(to-from)*eased;
+      if(t<1) this.pageFrame=win.requestAnimationFrame(tick);
+    };
+    this.pageFrame=win.requestAnimationFrame(tick);
   }
   arrow(e,step){
     if(this.overlay || this.editing || e?.target?.matches?.('input,textarea,select')) return;
@@ -184,6 +216,7 @@ class Stage extends Modal {
     });
   }
   render(scroll=0){
+    this.stopPageTurn();
     this.sections=[];
     const t=this.track, n=this.set.tracks.length;
     this.root.replaceChildren();
@@ -244,6 +277,7 @@ class Stage extends Modal {
     this.focusMode=active;this.render(top);
   }
   sheet(title,kind,commit){
+    this.stopPageTurn();
     this.hideSheet();
     this.returnFocus=this.contentEl.ownerDocument.activeElement;
     this.onSheetDone=commit;
