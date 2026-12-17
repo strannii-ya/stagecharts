@@ -10,6 +10,7 @@
   --mist-bg:#e9ecf0;  --mist-fg:#47586a;
   --section-muted:#485756;
   --section-warn:#9b3118;
+  --stc-contrast-line:#000;
 }
 .theme-dark .stc-root:not([data-theme="light"]),
 .stc-root[data-theme="dark"] {
@@ -23,6 +24,7 @@
   --mist-bg:#2d333b;  --mist-fg:#c3d0de;
   --section-muted:#c6d1cd;
   --section-warn:#ffac83;
+  --stc-contrast-line:#fff;
 }
 .stc-root [data-stc-color="sky"]   {--wash:var(--sky-bg);   --tone:var(--sky-fg)}
 .stc-root [data-stc-color="rose"]  {--wash:var(--rose-bg);  --tone:var(--rose-fg)}
@@ -59,6 +61,26 @@
 .stc-root .sc-score .sc-title[role="button"] {cursor:pointer; touch-action:manipulation}
 .stc-root .sc-score .sc-title[role="button"]:focus-visible {outline:2px solid currentColor;outline-offset:1px}
 .stc-root .sc-edit .sc-row>button.sc-selected {background:var(--panel)}
+.stc-root [data-stc-lines="light"] {--stc-line-color:#c8c8c8; --stc-check:#111}
+.stc-root [data-stc-lines="dark"] {--stc-line-color:#585858; --stc-check:#fff}
+.stc-root [data-stc-lines="contrast"] {--stc-line-color:var(--stc-contrast-line); --stc-check:var(--paper)}
+/* Draw inside the existing gap. A rule is neither a grid item nor a tap target. */
+.stc-root .sc-score[data-stc-lines] .sc-row + .sc-row {position:relative}
+.stc-root .sc-score[data-stc-lines] .sc-row + .sc-row::before {
+  content:""; position:absolute; inset-inline:0; pointer-events:none;
+  top:min(-1px,calc((var(--sc-row-gap,5px) + 1px) / -2));
+  border-top:1px solid var(--stc-line-color);
+}
+.stc-root .stc-line-palette {flex:1 0 100%; display:flex; align-items:center; gap:4px}
+.stc-root .stc-line-palette button.stc-line-chip {width:44px; height:44px; padding:0}
+.stc-root .stc-line-chip .stc-color-icon {
+  display:grid; place-items:center; width:24px; height:24px; border-radius:50%;
+  background:var(--stc-line-color); color:var(--stc-check);
+}
+.stc-root .stc-line-chip[aria-pressed=false] svg {visibility:hidden}
+.stc-root .stc-line-chip[aria-pressed=true] .stc-color-icon {
+  outline:2px solid var(--ink); outline-offset:2px;
+}
 .stc-root button.stc-open-colors {
   width:100%; min-height:53px; gap:9px; font-size:15px;
   border-top:1px solid var(--line);border-radius:0; padding-inline:0;
@@ -116,8 +138,8 @@
   .stc-root .stc-colors button.stc-color-tile:hover:enabled {
     background:var(--bg); color:var(--tone,var(--ink)); border-color:currentColor;
   }
-  .stc-root .stc-colors button.stc-color-switch:hover:enabled {background:var(--muted)}
-  .stc-root .stc-colors button.stc-color-switch[aria-checked=true]:hover:enabled {background:var(--accent)}
+  .stc-root .stc-panel button.stc-color-switch:hover:enabled {background:var(--muted)}
+  .stc-root .stc-panel button.stc-color-switch[aria-checked=true]:hover:enabled {background:var(--accent)}
   .stc-root .sc-score .sc-title[role="button"]:hover {text-decoration:underline;text-underline-offset:3px}
 }
 @media(max-width:365px){
