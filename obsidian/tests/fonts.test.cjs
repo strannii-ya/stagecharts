@@ -115,3 +115,43 @@ test('actual symbol widths, suffixes and bass notes are measured once and stored
   assert.equal(sheet.style.getPropertyValue('--sc-fs'),'24px');
   assert.equal(p.app.vault.writes.length,0);
 });
+
+test('DIN isolates each sharp in roots, alterations and slash basses without touching headings or cues',async()=>{
+  const {p,file}=await open({chordFont:'din'});
+  const inline=document.body.createDiv();
+  const data='[Куплет ♯] Вход на F# и C♯\nF#7(#9,♯11)/C♯ G♯m/D# | Bbmaj7';
+  await p.fences.stagecharts(data,inline,{sourcePath:file.path,addChild(){}});
+  const score=inline.querySelector('.sc-score');
+  const chords=score.querySelectorAll('.sc-chord');
+  assert.equal(font(score),'din');
+  assert.deepEqual(chords.map(el=>el.textContent),['F♯7(♯9,♯11)/C♯','G♯m/D♯','B♭maj7']);
+  assert.deepEqual(chords.map(el=>el.querySelectorAll('span.sc-sharp').length),[4,2,0]);
+  assert.equal(score.querySelectorAll('.sc-suffix .sc-sharp').length,2);
+  assert.equal(score.querySelectorAll('.sc-bass .sc-sharp').length,2);
+  assert(score.querySelectorAll('.sc-sharp').every(el=>el.textContent==='♯'));
+  assert.equal(score.querySelector('.sc-title').textContent,'Куплет ♯');
+  assert.equal(score.querySelector('.sc-cue').textContent,'Вход на F# и C♯');
+  assert.equal(score.querySelector('.sc-title .sc-sharp,.sc-cue .sc-sharp'),null);
+});
+
+test('DIN sharps follow transposition and font changes without duplicating text or editing the note',async()=>{
+  const {p,file}=await open({chordFont:'din'});
+  const original=file.text;
+  const check=(names,counts)=>{
+    const chords=find('.stc-paper').querySelectorAll('.sc-chord');
+    assert.deepEqual(chords.map(el=>el.textContent),names);
+    if(counts) assert.deepEqual(chords.map(el=>el.querySelectorAll('span.sc-sharp').length),counts);
+  };
+  const initial=['F♯m7/C♯','B♭maj7','Em','D'];
+  const raised=['Gm7/D','Bmaj7','Fm','D♯'];
+  await click('Тональность и вид');
+  check(initial,[2,0,0,0]);
+  await click('Выше на полтона');
+  check(raised,[0,0,0,1]);
+  selectFont(find('.stc-chord-font'),'system');check(raised);
+  selectFont(find('.stc-chord-font'),'din');check(raised,[0,0,0,1]);
+  await click('Ниже на полтона');await click('Готово');
+  check(initial,[2,0,0,0]);
+  assert.equal(file.text,original);
+  assert.equal(p.app.vault.writes.length,0);
+});

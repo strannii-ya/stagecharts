@@ -21,6 +21,19 @@
   font-family:"DIN Condensed","Avenir Next Condensed","Arial Narrow","Roboto Condensed",sans-serif;
   letter-spacing:0;
 }
+/* DIN Condensed lacks U+266F. Keep the character selectable and give it a
+   fixed advance before measuring. The em follows suffixes and bass notes. */
+.stc-root .sc-score[data-stc-font="din"] .sc-sharp {
+  display:inline-block; width:.27em; height:.51em; margin-inline:.03em;
+  vertical-align:.15em; position:relative; overflow:hidden; text-indent:1em; white-space:nowrap;
+}
+.stc-root .sc-score[data-stc-font="din"] .sc-sharp::before {
+  content:""; position:absolute; inset:0; background:currentColor;
+  --stc-sharp:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 60'%3E%3Cpath d='M6 5h4v55H6zM22 0h4v55h-4zM0 19L32 9v8L0 27zM0 42l32-10v8L0 50z'/%3E%3C/svg%3E");
+  -webkit-mask:var(--stc-sharp) center/contain no-repeat;
+  mask:var(--stc-sharp) center/contain no-repeat;
+  -webkit-print-color-adjust:exact; print-color-adjust:exact;
+}
 /* Leave a little more room for broad glyphs only where the bar is tight. */
 .stc-root .sc-score:is([data-stc-font="georgia"],[data-stc-font="menlo"]) .sc-notes {
   font-size:min(var(--sc-fs),max(15px,calc(var(--sc-fit) * .9)));

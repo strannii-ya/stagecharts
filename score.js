@@ -428,12 +428,23 @@
     node(parent,'span',urgent?'cue sc-warning':'cue',s.replace(/^!+|!+$/g,'')||s);
   }
   const accidentals=s=>s.replace(/([A-H])b/g,'$1♭').replace(/#/g,'♯');
+  // Keep the text intact, but let a condensed typeface size the sharp independently.
+  function chordPart(parent,cls,text) {
+    if (!text.includes('♯')) return node(parent,'span',cls,text);
+    const parts=text.split('♯');
+    const el=node(parent,'span',cls,parts[0]);
+    for (let i=1;i<parts.length;i++) {
+      node(el,'span','sharp','♯');
+      if (parts[i]) el.append(parts[i]);
+    }
+    return el;
+  }
   function drawToken(parent,token) {
     const m=chord(token);
     if (m) {
-      const el=node(parent,'span','chord',accidentals(m[1]+m[2]));
-      if (m[3]) node(el,'span','suffix',accidentals(m[3]));
-      if (m[4]) node(el,'span','bass','/'+accidentals(m[4]+m[5]));
+      const el=chordPart(parent,'chord',accidentals(m[1]+m[2]));
+      if (m[3]) chordPart(el,'suffix',accidentals(m[3]));
+      if (m[4]) chordPart(el,'bass','/'+accidentals(m[4]+m[5]));
       if (m[6]) node(el,'span','suffix',m[6]);
     } else {
       const sym={Coda:'𝄌',Segno:'𝄋','%':'%'}[token] || token;
