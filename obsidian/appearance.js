@@ -1,4 +1,5 @@
 'use strict';
+const {applyChordFont}=require('./fonts');
 
 // Identifiers are saved instead of literal CSS. Both themes use the same choices.
 const swatches=Object.freeze({
@@ -33,6 +34,7 @@ function groupFor(name){
   return {id:'name/'+n,label:name,color:'off'};
 }
 const known=value=>typeof value==='string' && Object.hasOwn(swatches,value);
+const chordAlign=value=>value==='left'?'left':'center';
 const gap=value=>Number.isInteger(value)?Math.min(20,Math.max(0,value)):5;
 const size=(value,min,max,base)=>Number.isInteger(value)?Math.max(min,Math.min(value,max)):base;
 function typography(prefs){
@@ -74,6 +76,8 @@ function identifySections(names,context){
 }
 function decorate(score,prefs,context,openSection,editing=false){
   const {rowGap,textSize,titleSize}=typography(prefs);
+  applyChordFont(score,prefs);
+  score.setAttribute('data-stc-align',chordAlign(prefs.chordAlign));
   score.style.setProperty('--sc-row-gap',rowGap+'px');
   score.style.setProperty('--sc-text-size',textSize+'px');
   score.style.setProperty('--sc-title-size',titleSize+'px');
@@ -98,4 +102,4 @@ function decorate(score,prefs,context,openSection,editing=false){
   });
   return sections;
 }
-module.exports={swatches,groups,groupFor,gap,typography,groupColor,sectionColor,chooseColor,tint,identifySections,decorate};
+module.exports={swatches,groups,groupFor,gap,typography,chordAlign,groupColor,sectionColor,chooseColor,tint,identifySections,decorate};

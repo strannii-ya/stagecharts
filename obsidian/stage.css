@@ -27,7 +27,12 @@
   display:flex; flex-direction:column;
   -webkit-app-region:no-drag;
 }
-.stc-container .stc-modal > :is(.modal-header,.modal-close-button,.modal-title){display:none}
+/* Obsidian supplies its own dismiss button, including a circular one on iOS.
+   This modal has its own safe-area-aware header and exit controls. */
+.stc-container > .modal-close-button,
+.stc-container .stc-modal > :is(.modal-header,.modal-header-button,.modal-close-button,.modal-title) {
+  display:none !important;
+}
 .stc-container .stc-modal .stc-root.stc-full {
   --st: max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px));
   --sb: max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px));
@@ -81,7 +86,7 @@
 .stc-root .stc-artist {color:var(--muted);font-size:13px;font-weight:500}
 .stc-root button.stc-settings {width:42px; background:var(--soft); color:var(--accent)}
 .stc-root .stc-reader {
-  flex:1 1 auto; min-height:0; overflow:auto;
+  flex:1 1 auto; min-height:0; overflow-x:hidden; overflow-y:auto;
   overscroll-behavior:contain; touch-action:pan-y pinch-zoom;
   outline:none; -webkit-overflow-scrolling:touch;
 }
@@ -106,11 +111,14 @@
 .stc-root .stc-focus .stc-header {padding-block:1px; border-color:transparent; padding-left:12px}
 .stc-root .stc-focus .stc-footer {border-color:transparent}
 .stc-root .stc-footer button.stc-maximize {margin-left:auto;width:42px}
-.stc-root .stc-stage.stc-focus-single {position:relative}
+/* Let the single-song scroll surface reach the bottom edge. Keep only the
+   exit control above the home indicator, never a full-width fixed footer. */
+.stc-root .stc-stage.stc-focus-single {position:relative; margin-bottom:calc(0px - var(--sb))}
 .stc-root .stc-focus-single .stc-footer {
-  position:absolute; bottom:0; left:0; right:0; pointer-events:none;
+  position:absolute; bottom:var(--sb); right:max(6px,calc((100% - 1150px)/2));
+  width:auto; padding-inline:0; pointer-events:none; border:0; background:none; box-shadow:none;
 }
-.stc-root .stc-focus-single .stc-score {padding-bottom:64px}
+.stc-root .stc-focus-single .stc-score {padding-bottom:calc(64px + var(--sb))}
 .stc-root .stc-focus-single .stc-footer button.stc-maximize {
   pointer-events:auto; background:var(--panel); box-shadow:0 1px 5px rgb(0 0 0 / .13);
 }

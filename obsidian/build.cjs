@@ -5,7 +5,7 @@ const path = require('node:path');
 const read = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
 const dir = path.resolve(process.argv[2] || path.join(__dirname, 'build'), 'stagecharts');
 const manifest = JSON.parse(read('manifest.json'));
-const js = ['appearance','palette','notation','songs','parts','editor','stage','plugin'];
+const js = ['fonts','appearance','palette','notation','songs','parts','editor','stage','plugin'];
 const core = [
   'const globalThis = {};',
   read('../score.js'),
@@ -48,5 +48,5 @@ function scope(file){
 fs.mkdirSync(dir, {recursive:true});
 fs.writeFileSync(path.join(dir,'main.js'),bundle);
 fs.writeFileSync(path.join(dir,'manifest.json'),read('manifest.json'));
-fs.writeFileSync(path.join(dir,'styles.css'),[read('stage.css'),scope('../score.css'),scope('../bars.css'),read('editor.css'),read('palette.css')].join('\n'));
+fs.writeFileSync(path.join(dir,'styles.css'),[read('stage.css'),scope('../score.css'),scope('../bars.css'),read('editor.css'),read('palette.css'),read('fonts.css')].join('\n'));
 console.log('Stagecharts '+manifest.version+' — '+dir);

@@ -1,0 +1,66 @@
+.stc-root .stc-options-body select.stc-chord-font {
+  display:block; min-width:0; max-width:100%; width:166px; height:44px;
+  margin:0; padding:0 6px; border:0; border-radius:12px; box-shadow:none;
+  background:var(--bg); color:var(--accent); font-size:16px; font-weight:560;
+  -webkit-appearance:menulist; appearance:auto; cursor:pointer;
+}
+.stc-root select.stc-chord-font:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+
+/* Preserve the original inherited typeface for "system". All alternatives
+   are local and only affect chord symbols, extensions and slash basses. */
+.stc-root .sc-score[data-stc-font="avenir"] .sc-notes {
+  font-family:"Avenir Next",Avenir,"Segoe UI",sans-serif;
+}
+.stc-root .sc-score[data-stc-font="georgia"] .sc-notes {
+  font-family:Georgia,"Times New Roman",serif;
+}
+.stc-root .sc-score[data-stc-font="menlo"] .sc-notes {
+  font-family:Menlo,Consolas,"Liberation Mono",monospace;
+}
+.stc-root .sc-score[data-stc-font="din"] .sc-notes {
+  font-family:"DIN Condensed","Avenir Next Condensed","Arial Narrow","Roboto Condensed",sans-serif;
+  letter-spacing:0;
+}
+/* Leave a little more room for broad glyphs only where the bar is tight. */
+.stc-root .sc-score:is([data-stc-font="georgia"],[data-stc-font="menlo"]) .sc-notes {
+  font-size:min(var(--sc-fs),max(15px,calc(var(--sc-fit) * .9)));
+}
+
+/* Align only the music inside each bar. Keep space for the repeat dots,
+   leaving the bar widths, endings and section text in their own grid. */
+.stc-root .sc-score[data-stc-align="center"] .sc-notes {
+  justify-content:center; text-align:center;
+}
+.stc-root .sc-score[data-stc-align="left"] .sc-notes {
+  justify-content:flex-start; text-align:left; column-gap:.26em;
+  padding-left:clamp(4px,.22em,6px);
+}
+.stc-root .sc-score[data-stc-align="left"] .sc-notes.sc-start {padding-left:14px}
+
+/* Read natural widths without the renderer's initial character estimates.
+   Restore wrapping before the browser paints. */
+.stc-root .sc-score.stc-measuring .sc-row .sc-notes {
+  font-size:var(--sc-fs); flex-wrap:nowrap;
+}
+.stc-root .sc-score.stc-measuring .sc-notes > :is(.sc-chord,.sc-meter) {
+  flex:none; max-width:none; white-space:nowrap; width:max-content;
+}
+
+/* 100cqw on a chord is the free space inside this bar, already excluding
+   the left/right repeat signs, alignment padding and the barline. */
+.stc-root .sc-score .sc-row .sc-notes.stc-fitted {
+  container-type:inline-size; font-size:var(--sc-fs);
+  --stc-gap:clamp(3px,calc(.2 * var(--sc-fs)),4px);
+  column-gap:var(--stc-gap);
+}
+.stc-root .sc-notes.stc-fitted > :is(.sc-chord,.sc-meter) {
+  --stc-line-fit:calc((100cqw - 1px - var(--stc-spaces) * var(--stc-gap)) / var(--stc-total));
+  --stc-single-fit:calc((100cqw - 1px) / var(--stc-symbol));
+  --stc-size:min(var(--sc-fs),max(15px,var(--stc-line-fit)),max(12px,var(--stc-single-fit)));
+  flex:none; font-size:var(--stc-size);
+}
+.stc-root .sc-notes.stc-fitted > .sc-meter {font-size:calc(.8 * var(--stc-size))}
+.stc-root .sc-score:not([data-stc-font="din"]) .stc-fitted > .sc-chord {letter-spacing:-.035em}
+/* In an exceptionally narrow cell, keep a suffix or slash bass together
+   when it needs its own line. Use the same boxes in the measurement pass. */
+.stc-root .sc-notes :is(.sc-bass,.sc-suffix) {display:inline-block; max-width:100%}

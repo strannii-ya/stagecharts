@@ -3,8 +3,9 @@ const {Modal,Notice,setIcon} = require('obsidian');
 const {Score} = require('./core');
 const {saveSong} = require('./songs');
 const {mountEditor} = require('./editor');
-const {typography,decorate,groups,groupColor,tint} = require('./appearance');
+const {typography,chordAlign,decorate,groups,groupColor,tint} = require('./appearance');
 const {palettePanel} = require('./palette');
+const {fontPicker} = require('./fonts');
 
 const pretty = s => s.replace('#','♯').replace('b','♭');
 const delta = n => n>0?'+'+n:String(n).replace('-','−');
@@ -28,20 +29,51 @@ function button(parent,label,icon,action,style='',visible=false) {
   b.onclick=action;
   return b;
 }
-function touchNavigation(el,go) {
+// Listen on the chart and its title without placing a tap overlay over the
+// scrollable area. Native vertical scrolling and pinch zoom remain available.
+function navigation(stage,view,player) {
   let start=null;
-  el.addEventListener('touchstart',e=>{
+  const ignored=e=>player.done || player.view!==view || player.overlay || player.editing ||
+    e.target.closest?.('button,a,input,select,textarea,[role="button"],.stc-footer');
+  const page=y=>{
+    if (!player.focusMode || !Number.isFinite(y)) return;
+    const h=view.clientHeight;
+    const max=view.scrollHeight-h;
+    if (h<=0 || max<=0) return;
+    const direction=y<view.getBoundingClientRect().top+h/2?-1:1;
+    // At least 10% overlap, with extra space for large chords in landscape.
+    const overlap=Math.min(h*.2,Math.max(h*.1,player.size*1.17+player.rowGap));
+    const top=Math.max(0,Math.min(max,view.scrollTop));
+    view.scrollTop=Math.max(0,Math.min(max,top+direction*Math.round(h-overlap)));
+  };
+  stage.addEventListener('touchstart',e=>{
+    start=null;
+    if (ignored(e) || e.touches.length!==1) return;
     const t=e.touches[0];
-    start=e.touches.length===1 ? {x:t.clientX,y:t.clientY,time:Date.now(),top:el.scrollTop} : null;
+    start={x:t.clientX,y:t.clientY,time:Date.now(),top:view.scrollTop,tap:true,inChart:view.contains(e.target)};
   },{passive:true});
-  el.addEventListener('touchmove',e=>{if(e.touches.length>1) start=null;},{passive:true});
-  el.addEventListener('touchcancel',()=>{start=null;});
-  el.addEventListener('touchend',e=>{
-    const p=start;start=null;
-    if (!p || Date.now()-p.time>800 || Math.abs(el.scrollTop-p.top)>10 || !e.changedTouches.length) return;
+  stage.addEventListener('touchmove',e=>{
+    if (!start) return;
+    if (e.touches.length!==1) {start=null;return;}
+    const t=e.touches[0];
+    if (Math.hypot(t.clientX-start.x,t.clientY-start.y)>10) start.tap=false;
+  },{passive:true});
+  // A swipe may replace the whole view before WebKit dispatches its click.
+  const endTouch=()=>{start=null;player.suppressClickUntil=Date.now()+650;};
+  stage.addEventListener('touchcancel',endTouch,{passive:true});
+  stage.addEventListener('touchend',e=>{
+    const p=start;endTouch();
+    if (!p || ignored(e) || e.touches?.length || !e.changedTouches.length) return;
+    const elapsed=Date.now()-p.time,scroll=Math.abs(view.scrollTop-p.top);
     const dx=e.changedTouches[0].clientX-p.x,dy=e.changedTouches[0].clientY-p.y;
-    if (Math.abs(dx)>65 && Math.abs(dx)>1.65*Math.abs(dy)) go(dx<0?1:-1);
+    if (p.inChart && elapsed<=800 && scroll<=10 && Math.abs(dx)>65 && Math.abs(dx)>1.65*Math.abs(dy)) {
+      player.go(dx<0?1:-1);
+    } else if (p.tap && elapsed<400 && scroll<=2 && Math.hypot(dx,dy)<=10) page(p.y);
   },{passive:true});
+  stage.addEventListener('click',e=>{
+    if (ignored(e) || e.defaultPrevented || e.button>0 || Date.now()<player.suppressClickUntil) return;
+    page(e.clientY);
+  });
 }
 
 class Stage extends Modal {
@@ -53,6 +85,9 @@ class Stage extends Modal {
     this.root=this.contentEl;
     const d=plugin.data;
     Object.assign(this,typography(d));
+    this.chordFont=d.chordFont || 'system';
+    this.chordAlign=chordAlign(d.chordAlign);
+    this.suppressClickUntil=0;
     this.cols=[2,3,4,6,8].includes(d.cols)?d.cols:4;
     this.theme=themes.includes(d.theme)?d.theme:'auto';
     this.expanded=false;
@@ -136,8 +171,11 @@ class Stage extends Modal {
   get chartContext(){
     return {path:this.track.song?.file.path,block:this.track.block};
   }
+  get appearance(){
+    return {...typography(this),chordFont:this.chordFont,chordAlign:this.chordAlign,cols:this.cols,theme:this.theme};
+  }
   paint(holder){
-    const prefs={...this.plugin.data,...typography(this)};
+    const prefs={...this.plugin.data,...this.appearance};
     const pick=this.focusMode?null:section=>this.colors(section);
     Score.render(holder,this.block.source,{
       fontSize:this.size,columns:this.cols,expanded:this.expanded,
@@ -162,7 +200,7 @@ class Stage extends Modal {
     if (!this.focusMode && t.song) button(header,'Редактировать','pencil',()=>this.edit(),'edit-action');
     if (!this.focusMode) button(header,'Тональность и вид','settings',()=>this.options(),'settings');
     const view=this.view=box(stage,'reader');view.tabIndex=0;
-    if(n>1) touchNavigation(view,step=>this.go(step));
+    if(n>1 || this.focusMode) navigation(stage,view,this);
     const score=box(view,'score');
     if (t.song?.note.blocks.length>1) {
       const title=this.block.label+' · '+(t.block+1)+'/'+t.song.note.blocks.length;
@@ -288,7 +326,7 @@ class Stage extends Modal {
   options(){
     const original=this.block?.key||'';
     const panel=this.sheet('Тональность и вид','options',()=>{
-      Object.assign(this.plugin.data,{...typography(this),cols:this.cols,theme:this.theme});
+      Object.assign(this.plugin.data,this.appearance);
       this.plugin.persist();
       this.render(this.view.scrollTop);
     });
@@ -336,12 +374,13 @@ class Stage extends Modal {
     adjust('titleSize','Размер названий частей','названия частей',10,36);
     adjust('size','Размер аккордов','аккорды',16,44);
     adjust('rowGap','Межстрочный интервал','интервал',0,20);
+    fontPicker(body,this,preview);
     const sample=box(body,'spacing-preview');
     sample.setAttribute('aria-hidden','true');
     const showSpacing=()=>{
-      const prefs={...this.plugin.data,...typography(this)};
-      const line=['Em','C','G','D','Em','C','G','D'].slice(0,this.cols);
-      const end=['Am','B7'].slice(0,this.cols-1);
+      const prefs={...this.plugin.data,...this.appearance};
+      const line=['Em','C','G',this.cols===4?'D/F#':'D','Em','C','G','D'].slice(0,this.cols);
+      const end=[this.cols<=4?'Am C':'Am','B7'].slice(0,this.cols-1);
       const example=['[Куплет] Тише',line.join(' | '),end.join(' | ')].join('\n');
       Score.render(sample,example,{fontSize:this.size,columns:this.cols,
         decorate:score=>decorate(score,prefs,{path:'',block:0})});
@@ -351,10 +390,12 @@ class Stage extends Modal {
       const row=box(body,'option');
       box(row,'option-label',caption);
       const strip=box(row,'choices');
+      strip.setAttribute('role','group');strip.setAttribute('aria-label',caption);
       const bs=choices.map(([value,name])=>button(strip,name,null,()=>{change(value);refresh();preview();}));
       function refresh(){bs.forEach((b,i)=>b.setAttribute('aria-pressed',String(choices[i][0]===get())));}
       refresh();
     };
+    segments('Аккорды в такте',[['center','По центру'],['left','Слева']],()=>this.chordAlign,value=>this.chordAlign=value);
     segments('Тактов в строке',[2,3,4,6,8].map(n=>[n,String(n)]),()=>this.cols,n=>this.cols=n);
     segments('Повторы',[[false,'Знаки'],[true,'Развернуть']],()=>this.expanded,n=>this.expanded=n);
     segments('Тема',[['auto','Авто'],['light','Светлая'],['dark','Тёмная']],()=>this.theme,n=>this.theme=n);
