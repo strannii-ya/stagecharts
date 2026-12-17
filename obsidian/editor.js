@@ -161,8 +161,8 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
     const panes = add(work, 'div', 'panes');
     const left = add(panes, 'div', 'left');
     const keys = add(left, 'div', 'keys');
-    for (const token of ['|', '%', 'x2', '|:', ':|', '1:', '2:', '!', '[ ]']) {
-      const b = button(keys, 'token', token, () => insert(token));
+    for (const token of ['|', '%', 'x2', '|:', ':|', '1:', '2:', '!', '[ ]', '→']) {
+      const b = button(keys, 'token', token, () => insert(token==='→'?'->':token));
       b.onpointerdown = e => e.preventDefault();
     }
     input = add(left, 'textarea', 'input');

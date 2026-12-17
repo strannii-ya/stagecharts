@@ -15,7 +15,11 @@ function decorateEditor(score,prefs,open){
 }
 
 function openParts(root,prefs,source,index,done){
-  const details=Score.sections(source);
+  const original=source, initial=Score.sectionLayout(source);
+  // Keep the last explicit grouping while the user moves a part across a
+  // chain. Temporarily separating two neighbours must not sever their link.
+  let order=initial.map((_,i)=>({original:i,slot:i}));
+  let grouped=source, details=initial, selected, cancelPage;
   const shade=element(root,'div','shade');
   const panel=element(shade,'div','panel');
   panel.classList.add('stc-colors','stc-parts');
@@ -23,12 +27,16 @@ function openParts(root,prefs,source,index,done){
   panel.setAttribute('aria-modal','true');
   const top=element(panel,'div','panel-top');
   const body=element(panel,'div','options-body');
+  const error=element(panel,'div','part-error');
+  error.setAttribute('role','alert');
   function close(patch,edited){
     shade.remove();
     done(patch,edited);
   }
   function page(title){
     top.replaceChildren();body.replaceChildren();body.scrollTop=0;
+    panel.onkeydown=null;error.textContent='';
+    cancelPage=()=>close();
     panel.setAttribute('aria-label',title);
     element(top,'strong','panel-h',title);
   }
@@ -37,23 +45,76 @@ function openParts(root,prefs,source,index,done){
     b.textContent=label;
     return b;
   }
-  function list(){
+  function arrange(i,delta){
+    try{
+      const target=i+delta;
+      const moved=order.slice();
+      [moved[i],moved[target]]=[order[target],order[i]];
+      const next=delta ? Score.reorderSections(grouped,moved.map(part=>part.slot))
+        : Score.joinSection(source,i,!details[i].joined);
+      details=Score.sectionLayout(next);
+      order=moved;source=next;selected=target;
+      if(!delta){
+        grouped=source;
+        order.forEach((part,index)=>{part.slot=index;});
+      }
+      list(delta);
+    }catch(e){error.textContent=e.message;}
+  }
+  function list(delta){
+    const scroll=body.scrollTop;
     page('Части');
-    action('Закрыть',()=>close()).focus({preventScroll:true});
-    element(body,'div','color-copy','Выберите часть, чтобы изменить название, число проходов или пометку.');
-    for(const [i,{name,times}] of details.entries()){
+    if(source!==original) top.prepend(action('Отмена',cancelPage,'plain'));
+    const finish=source===original ? action('Закрыть',cancelPage)
+      : action('Готово',()=>close({source},selected));
+    element(body,'div','color-copy',details.length>1
+      ? 'Стрелки меняют порядок частей. Нажмите на название, чтобы изменить его или добавить пометку.'
+      : 'Нажмите на название, чтобы изменить часть.');
+    let focus;
+    for(const [i,{name,times,empty,joined}] of details.entries()){
       const label=(i+1)+' · '+name;
-      const b=control(body,'color-row','Изменить часть '+label,()=>form(i));
+      if(joined || (empty && details[i-1]?.empty)){
+        const pair=element(body,'div','part-link');
+        const text=joined?'Разделить':'В одну строку';
+        const link=control(pair,'part-join',text+' · '+details[i-1].name+' и '+name,()=>arrange(i,0));
+        setIcon(link,joined?'unlink':'link');
+        element(link,'span','label',text);
+        link.setAttribute('aria-pressed',String(joined));
+        if(selected===i && delta===0) focus=link;
+      }
+      const row=element(body,'div','part-row');
+      const b=control(row,'color-row','Изменить часть '+label,()=>form(i));
       tint(b,groupColor(prefs,groupFor(name)));
       element(b,'span','color-label',label+(times>1?' ×'+times:''));
       symbol(b,'pencil');
+      if(selected===i) {
+        row.classList.add('stc-part-active');
+        focus??=b;
+      }
+      if(details.length>1) for(const step of [-1,1]){
+        const direction=step<0?'вверх':'вниз';
+        const move=control(row,'part-move','Переместить '+direction+' · '+label,()=>arrange(i,step));
+        move.title='Переместить '+direction;
+        setIcon(move,step<0?'arrow-up':'arrow-down');
+        move.disabled=!details[i+step];
+        if(selected===i && step===delta && !move.disabled) focus=move;
+      }
     }
+    // A return resolves to a preceding definition. Warn before committing if
+    // the new order would silently change the music in expanded mode.
+    const affected=details.find((part,i)=>initial[order[i].original].ref!==order[part.ref]?.original);
+    if(affected) error.textContent='Проверьте повтор «'+affected.name+'». После перестановки '+
+      (affected.ref==null?'перед ним нет части с нужными аккордами.':'он ссылается на часть № '+(affected.ref+1)+'.');
+    body.scrollTop=scroll;
+    (focus||finish).focus({preventScroll:true});
+    focus?.scrollIntoView({block:'nearest'});
   }
   function form(i){
     const adding=!details.length;
     const part=details[i]||{name:'',cue:'',times:1};
     page(adding?'Новая часть':'Часть '+(i+1));
-    const cancel=action('Отмена',()=>close(),'plain');
+    if(source!==original) cancelPage=()=>list();
+    const cancel=action('Отмена',cancelPage,'plain');
     const apply=action('Применить',submit);
     top.prepend(cancel);
     const field=(label,value,placeholder)=>{
@@ -83,8 +144,6 @@ function openParts(root,prefs,source,index,done){
     function limits(){less.disabled=Number(times.value)<=1;more.disabled=Number(times.value)>=99;}
     limits();times.oninput=limits;
     const cue=field('Пометка',part.cue,'Например, тише');
-    const error=element(panel,'div','part-error');
-    error.setAttribute('role','alert');
     function submit(){
       try{
         if(!name.value.trim()) throw Error('Введите название части.');
@@ -102,7 +161,7 @@ function openParts(root,prefs,source,index,done){
   if(!details.length) form(0);
   else if(Number.isInteger(index) && details[index]) form(index);
   else list();
-  return ()=>close();
+  return ()=>cancelPage();
 }
 
 module.exports={openParts,decorateEditor};

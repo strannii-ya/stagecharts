@@ -67,10 +67,18 @@
   column-gap:var(--stc-gap);
 }
 .stc-root .sc-notes.stc-fitted > :is(.sc-chord,.sc-meter) {
-  --stc-line-fit:calc((100cqw - 1px - var(--stc-spaces) * var(--stc-gap)) / var(--stc-total));
+  --stc-room:calc(100cqw - 1px - var(--stc-spaces) * var(--stc-gap));
+  --stc-line-fit:calc(var(--stc-room) / var(--stc-total));
   --stc-single-fit:calc((100cqw - 1px) / var(--stc-symbol));
   --stc-size:min(var(--sc-fs),max(15px,var(--stc-line-fit)),max(12px,var(--stc-single-fit)));
   flex:none; font-size:var(--stc-size);
+}
+/* Spend only the surplus at full size. Leave one share at the end of a
+   left-aligned bar (split between both edges when centered). The margin
+   lives on the chord so 100cqw measures this bar, not the entire chart. */
+.stc-root .sc-notes.stc-fitted > :is(.sc-chord,.sc-meter) + :is(.sc-chord,.sc-meter) {
+  --stc-spare:calc(var(--stc-room) - var(--stc-total) * var(--sc-fs));
+  margin-inline-start:clamp(0px,calc(var(--stc-spare) / (var(--stc-spaces) + 1)),var(--sc-fs));
 }
 .stc-root .sc-notes.stc-fitted > .sc-meter {font-size:calc(.8 * var(--stc-size))}
 .stc-root .sc-score:not([data-stc-font="din"]) .stc-fitted > .sc-chord {letter-spacing:-.035em}

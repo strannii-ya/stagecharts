@@ -94,3 +94,56 @@ test('plain heading detection preserves free text, explicit notes, Coda symbols 
   assert.deepEqual(sections(text),[]);
   assert.deepEqual(globalThis.Score.bars(text).map(b=>b.text),['Coda','C','D','G']);
 });
+
+const {reorderSections,joinSection,sectionLayout,transpose}=globalThis.Score;
+
+test('moving an entire section preserves its multiline repeat, cues, whitespace, lead-in and final newline',()=>{
+  const header='---\r\nkey: D\r\n---\r\n!Старт!\r\nD | A\r\n';
+  const first='[Intro] x2\r\n|: G | D\r\n1: A :| 2: Bm\r\n!Тише! %t';
+  const last='Припев:\r\nF#m | G x3';
+  for(const tail of ['', '\r\n', '\r\n\r\n']){
+    const source=header+first+'\r\n\r\n'+last+tail;
+    const swapped=reorderSections(source,[1,0]);
+    assert.equal(swapped,header+last+'\r\n\r\n'+first+tail);
+    assert.equal(reorderSections(swapped,[1,0]),source);
+    assert.equal(reorderSections(source,[0,1]),source);
+    assert.deepEqual(expand(swapped),[...expand(header),...expand(last),...expand(first)]);
+    for(const order of [[0],[1,1],[0,-1],[0,2],[0,0.5]]) assert.throws(()=>reorderSections(source,order),/часть/);
+  }
+});
+
+test('chains have independent offsets, repetitions and aliases, including plain headings and compact arrows',()=>{
+  const base='[VERSE 1]\nD C | G\n[CHORUS]\nA\n[INTRO]\nE\n';
+  for(const text of ['VERSE 2 -> CHORUS x2 -> INTRO','[VERSE 2]→[CHORUS] x2→[INTRO]']){
+    const source=base+text;
+    assert.deepEqual(sectionLayout(source).slice(3).map(s=>[s.name,s.joined,s.ref,s.times]),
+      [['VERSE 2',false,0,1],['CHORUS',true,1,2],['INTRO',true,2,1]]);
+    assert.deepEqual(expand(source),['D C','G','A','E','D C','G','A','A','E']);
+    const swapped=reorderSections(source,[0,1,2,4,3,5]);
+    assert.deepEqual(expand(swapped),['D C','G','A','E','A','A','D C','G','E']);
+    assert.equal(reorderSections(swapped,[0,1,2,4,3,5]),source);
+    const renamed=editSection(source,1,{name:'BRIDGE'});
+    assert.deepEqual(expand(renamed),expand(source));
+    assert.equal(sections(renamed)[4].name,'BRIDGE');
+    assert.equal(sections(editSection(source,4,{times:3}))[4].times,3);
+    assert.equal(transpose(source,2),base.replace('D C | G','E D | A').replace('\nA\n','\nB\n').replace('\nE\n','\nF#\n')+text);
+  }
+});
+
+test('joining empty parts keeps cues and explicit line endings, and cannot swallow a chord or the next title',()=>{
+  for(const left of ['[A] тише -> громче','[A]\r\n!Тише!','[A] %c','Куплет:','[Тема → соло]']){
+    const source=left+'\r\n[B] x2\r\n[C]\r\nC';
+    const together=joinSection(source,1,true);
+    assert.deepEqual(sections(together),sections(source));
+    assert.equal(sectionLayout(together)[1].joined,true);
+    assert.equal(joinSection(together,1,true),together);
+    assert.equal(joinSection(together,1,false),source);
+    assert.throws(()=>joinSection(source,2,true),/без аккордов/);
+    assert.throws(()=>joinSection(source,0,true),/часть/);
+  }
+  assert.throws(()=>joinSection('[A]\nAm\n[B]',1,true),/без аккордов/);
+  assert.deepEqual(sections('VERSE 2 -> CHORUS -> INTRO %t\nвход -> стоп'),[]);
+  assert.deepEqual(sections('[A] переход -> тише'),[{name:'A',times:1,cue:'переход -> тише'}]);
+  assert.deepEqual(sections('[A]\n[B]').map(s=>s.name),['A','B']);
+  assert(!sectionLayout('[A]\n[B]').some(s=>s.joined));
+});

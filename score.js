@@ -89,6 +89,41 @@
     part.plain=true;
     return part;
   }
+  function readHeading(text,start){
+    const header=text.match(/^\[([^\]]+)\]\s*(.*)$/);
+    const sec=header?heading(header[1],header[2]):plainHeading(text);
+    if (!sec) return null;
+    sec.start=start;
+    sec.end=start+text.length;
+    return sec;
+  }
+  // An arrow separates complete headings only. Keep the individual source
+  // ranges for renaming, reordering and repeat resolution, including on one line.
+  function readHeadings(text,start,previous){
+    if (text.includes('->') || text.includes('→')) {
+      const row=[];
+      let pos=0, arrow, valid=true;
+      for(const token of text.matchAll(/\[[^\[\]]*\]|->|→|$/g)){
+        if(token[0].startsWith('[')) continue;
+        if(token[0]) {
+          const right=text.slice(token.index+token[0].length).trimStart();
+          if(!right.startsWith('[') && !partName.test(right)) continue;
+        }
+        const chunk=text.slice(pos,token.index).trim();
+        if (chunk) {
+          const part=readHeading(chunk,start+text.indexOf(chunk,pos));
+          if (!part?.name) {valid=false;break;}
+          if (arrow!==undefined) {part.joined=true;part.arrow=arrow;}
+          row.push(part);
+        } else if (token.index || !previous?.name) {valid=false;break;}
+        arrow=start+token.index;
+        pos=token.index+token[0].length;
+      }
+      if(valid && row.length) return row;
+    }
+    const sec=readHeading(text,start);
+    return sec?[sec]:[];
+  }
   // Line endings affect layout and implicit xN limits, never the meaning of explicit repeat signs.
   function parse(source) {
     const sections = [], bars = [];
@@ -106,13 +141,10 @@
       const forceNote = /(?:^|\s)%t$/i.test(s);
       s = s.replace(/(?:^|\s)%[ct]$/i,'').trimEnd();
       if (!s) continue;
-      const header = s.match(/^\[([^\]]+)\]\s*(.*)$/);
-      const plain=!header && !forceNote && plainHeading(s);
-      if (!forceNote && (header || plain)) {
-        sec=plain || heading(header[1],header[2]);
-        sec.start=offset+raw.indexOf(s);
-        sec.end=sec.start+s.length;
-        sections.push(sec);
+      const heads=forceNote?[]:readHeadings(s,offset+raw.indexOf(s),sec);
+      if (heads.length) {
+        for(const head of heads) sections.push(head);
+        sec=heads.at(-1);
         brace=null;
         continue;
       }
@@ -189,9 +221,77 @@
     return {sections,bars};
   }
   // Use the same ordered set of headings as the compact chart, omitting its
-  // anonymous lead-in. Only the header itself is writable, never its bars.
+  // anonymous lead-in. Heading edits and whole-section moves share these indices.
   const namedSections=source=>parse(source).sections.filter(sec=>sec.name);
   const sectionData=({name,times,cue})=>({name,times,cue});
+  function sectionLayout(source){
+    const parts=namedSections(source);
+    const ids=new Map(parts.map((part,i)=>[part,i]));
+    return parts.map(part=>({...sectionData(part),empty:!part.root,
+      joined:!!part.joined,ref:ids.get(part.ref)}));
+  }
+  const invalidSection=()=>Error('Эта часть больше не найдена.');
+  // Separate authored content from the whitespace/arrow between two headings.
+  // Leave notes, barlines, endings, repeat markers and comments in their own part.
+  function blocksOf(source){
+    const parts=namedSections(source);
+    let group=0;
+    for(const [i,part] of parts.entries()){
+      if(!part.joined) group++;
+      part.group=group;
+      const next=parts[i+1];
+      const end=next?.arrow??next?.start??source.length;
+      const body=source.slice(part.start,end).trimEnd();
+      part.body=body;
+      part.after=source.slice(part.start+body.length,next?.start);
+    }
+    return parts;
+  }
+  function separator(left,gap,joined,eol){
+    const hasArrow=gap.includes('->') || gap.includes('→');
+    if(!joined) {
+      if(!hasArrow) return gap;
+      return gap.includes('\n')?gap.replace(/(?:->|→)[ \t]*$/,''):eol;
+    }
+    // A note on its own line or a trailing %c must stay on that line.
+    if(left.body.length>left.end-left.start) {
+      if(gap.includes('\n')) return hasArrow?gap:gap+'-> ';
+      return eol+'-> ';
+    }
+    return hasArrow?gap:' -> ';
+  }
+  function checkedOrder(result,order){
+    const parsed=blocksOf(result);
+    if(parsed.length!==order.length || parsed.some((part,i)=>part.body!==order[i].body ||
+        part.name!==order[i].name || part.cue!==order[i].cue || part.times!==order[i].times)) {
+      throw Error('Не удалось сохранить границы частей. Проверьте заголовки в режиме «Текст».');
+    }
+    return result;
+  }
+  function joinSection(source,index,joined){
+    const parts=blocksOf(source);
+    const left=parts[index-1],right=parts[index];
+    if(!Number.isInteger(index) || !left || !right) throw invalidSection();
+    if(joined && (left.root || right.root)) throw Error('В одну строку можно поставить только части без аккордов.');
+    if(!!right.joined===joined) return source;
+    const gap=separator(left,left.after,joined,source.includes('\r\n')?'\r\n':'\n');
+    return checkedOrder(source.slice(0,left.start+left.body.length)+gap+source.slice(right.start),parts);
+  }
+  function reorderSections(source,indices){
+    const parts=blocksOf(source);
+    if(indices.length!==parts.length || new Set(indices).size!==parts.length ||
+        indices.some(i=>!Number.isInteger(i) || !parts[i])) throw invalidSection();
+    if(indices.every((index,i)=>index===i)) return source;
+    const order=indices.map(index=>parts[index]);
+    const eol=source.includes('\r\n')?'\r\n':'\n';
+    let out=source.slice(0,parts[0].start);
+    for(const [i,part] of order.entries()){
+      const next=order[i+1],gap=parts[i].after;
+      out+=part.body;
+      out+=next?separator(part,gap,part.group===next.group,eol):gap;
+    }
+    return checkedOrder(out,order);
+  }
   function writeHeading(raw,part,{name,times,cue}) {
     if(part.plain){
       // A color change never calls this writer. Retain the old heading syntax
@@ -505,10 +605,20 @@
         if (b.cue) note(el,b.cue);
       });
     };
-    for (const sec of chart.sections) {
-      const music=sec.items.some(it=>it.type==='bar');
-      const block=node(score,'div',music?'part':'visit');
-      if (!music && /^(?:припев|chorus)(?:\s|$)/i.test(sec.name)) block.classList.add('sc-chorus');
+    // Expanded references can have bars even when their source is only a title.
+    // Keep an arrow and its destination together when the chain wraps.
+    const music=chart.sections.map(sec=>sec.items.some(it=>it.type==='bar'));
+    const joined=chart.sections.map((sec,i)=>sec.joined && sec.name && chart.sections[i-1]?.name && !music[i] && !music[i-1]);
+    let chain;
+    for (const [i,sec] of chart.sections.entries()) {
+      let parent=score;
+      if (joined[i] || joined[i+1]) {
+        if (!joined[i]) chain=node(score,'div','chain');
+        parent=node(chain,'div','step');
+        if (joined[i]) node(parent,'span','arrow','→').setAttribute('aria-hidden','true');
+      }
+      const block=node(parent,'div',music[i]?'part':'visit');
+      if (!music[i] && /^(?:припев|chorus)(?:\s|$)/i.test(sec.name)) block.classList.add('sc-chorus');
       if (sec.name) {
         const title=node(block,'div','heading');
         node(title,'span','title',sec.name);
@@ -541,7 +651,7 @@
     return parsed.bars.map(barData);
   }
   globalThis.Score=Object.freeze({
-    render,transpose,normalizeKey,transposeKey,editSection,
+    render,transpose,normalizeKey,transposeKey,editSection,sectionLayout,joinSection,reorderSections,
     sections:source=>namedSections(source).map(sectionData),
     bars:source=>parse(source).bars.map(barData),
     expand:source=>played(parse(source)).sections.flatMap(sec=>sec.items.filter(it=>it.type==='bar').map(it=>it.text))

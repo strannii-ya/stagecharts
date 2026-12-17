@@ -37,27 +37,29 @@
 
 /* The shared score uses --ink for repeats and --accent for endings. Keep
    separators neutral, and preserve the warning color for urgent cues. */
-.stc-root .sc-score > :is(.sc-part,.sc-visit):not([data-stc-color]) {--accent:var(--ink)}
+.stc-root .sc-score :is(.sc-part,.sc-visit):not([data-stc-color]) {--accent:var(--ink)}
 .stc-root .sc-score[data-stc-monochrome] {--warn:var(--ink); --muted:var(--ink)}
-.stc-root .sc-score > [data-stc-color] {
+.stc-root .sc-score [data-stc-color] {
   --ink:var(--tone); --accent:var(--tone); --muted:var(--section-muted); --warn:var(--section-warn);
   color:var(--tone);
 }
-.stc-root .sc-score > [data-stc-color] .sc-cue:not(.sc-warning) {color:var(--tone)}
+.stc-root .sc-score [data-stc-color] .sc-cue:not(.sc-warning) {color:var(--tone)}
 /* Keep the repeat on the title band, even when the name wraps. */
 .stc-root .sc-score .sc-heading {
   position:relative; flex-wrap:nowrap; font-size:var(--sc-title-size,14px);
 }
 .stc-root .sc-score .sc-heading .sc-title {min-width:0; overflow-wrap:anywhere}
 .stc-root .sc-score .sc-heading .sc-repeat {flex:none; white-space:nowrap}
-.stc-root .sc-score > [data-stc-color] > .sc-heading,
+.stc-root .sc-score [data-stc-color] > .sc-heading,
 .stc-root .stc-color-sample[data-stc-color] .stc-color-part {
   width:100%; padding:.14em .5em; border-radius:.35em; background:var(--wash);
 }
-.stc-root .sc-score > [data-stc-color] .sc-title {border:0; padding-inline-start:0}
+.stc-root .sc-score [data-stc-color] .sc-title {border:0; padding-inline-start:0}
 .stc-root .sc-score > [data-stc-color] > .sc-heading + .sc-cue {
   padding-inline-start:calc(.5 * var(--sc-title-size,14px));
 }
+.stc-root .sc-score .sc-chain .sc-heading {padding:.14em .4em}
+.stc-root .sc-score .sc-chain .stc-part-pencil {display:none}
 .stc-root .sc-score .sc-title[role="button"]::after {content:"";position:absolute;inset:0}
 .stc-root .sc-score .sc-title.stc-alert {color:var(--warn)}
 .stc-root .sc-score .sc-title[role="button"] {cursor:pointer; touch-action:manipulation}
@@ -152,5 +154,5 @@
   .stc-root button.stc-color-tile {font-size:13px;padding-inline:7px}
 }
 @media print {
-  .stc-root .sc-score > [data-stc-color] {--tone:#303030;--wash:transparent;--muted:#333;--warn:#7f2c12}
+  .stc-root .sc-score [data-stc-color] {--tone:#303030;--wash:transparent;--muted:#333;--warn:#7f2c12}
 }

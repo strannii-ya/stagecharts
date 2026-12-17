@@ -133,7 +133,9 @@
         if (mode === 'section' && /[\[\]]/.test(name)) return warn('Введите название без скобок.');
         const part = mode === 'section';
         const times = part ? Number(sectionCount.value) : 1;
-        const title = '[' + name + ']' + (times > 1 ? ' x' + times : '');
+        const names = part ? name.split(/->|→/).map(s=>s.trim()) : [];
+        if (names.some(item=>!item)) return warn('Введите название с каждой стороны стрелки.');
+        const title = names.map(item=>'['+item+']').join(' -> ') + (times > 1 ? ' x' + times : '');
         commit(src + newLine(src,part) + (part ? title : '!' + name.replace(/^!+|!+$/g,'') + '!'));
         field.value = ''; draw();
       }
@@ -276,15 +278,31 @@
         for (const n of [1,2,3,4,5,6,7,8,10,12,16,24,32])
           el(sectionCount,'option',null,'×'+n).value=String(n);
       }
-      btn(row,'Добавить',()=>{
+      function create(withBars) {
         if (!field.value.trim()) return warn('Заполните поле.');
-        if (flush()) { close(); if(part) append(); }
-      },'primary');
+        const chain=part && /->|→/.test(field.value);
+        if (!flush()) return;
+        close();
+        if (part && withBars && !chain) append();
+        else chart.lastElementChild?.lastElementChild?.scrollIntoView({block:'nearest'});
+      }
+      btn(row,'Добавить',()=>create(true),'primary');
       btn(row,'×',close,'x','Отменить');
       if (part) {
         const pad = el(tray,'div','options');
         for (const name of ['Интро','Куплет','Предприпев','Припев','Бридж','Кода'])
-          btn(pad,name,()=>{field.value=name;});
+          btn(pad,name,()=>{
+            const prefix=field.value.match(/^.*(?:->|→)/)?.[0];
+            field.value=prefix?prefix+' '+name:name;
+          });
+        const actions=el(tray,'div','part-actions');
+        btn(actions,'→ Ещё часть',()=>{
+          const title=field.value.trim();
+          if (!title || /(?:->|→)$/.test(title)) return warn('Сначала введите название части.');
+          field.value=title+' → ';
+          field.scrollLeft=field.scrollWidth;
+        });
+        btn(actions,'Без аккордов',()=>create(false));
       }
     }
     function controls() {
