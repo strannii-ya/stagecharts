@@ -61,7 +61,7 @@ function segments(items,active,change) {
 const main=$('#main'), side=$('#library'), dialog=$('#dialog'), filePicker=$('#files');
 const id=()=>crypto.randomUUID();
 const demo=[
-  {id:'sample1',title:'Пример 1',artist:'4/4 · 108 BPM',body:`[Интро]
+  {id:'sample1',title:'Пример 1',key:'Em',artist:'4/4 · 108 BPM',body:`[Интро]
 Em | C | G | D/F# x2
 
 [Куплет] x2
@@ -82,7 +82,7 @@ C | G/B | Am7 | B7
 [Припев] гитарное соло
 [Кода]
 Em | C | B7 | Em`},
-  {id:'sample2',title:'Пример 2',artist:'4/4 · 84 BPM',body:`[Интро] бас со второго круга
+  {id:'sample2',title:'Пример 2',key:'C',artist:'4/4 · 84 BPM',body:`[Интро] бас со второго круга
 |: Dm7 | G7 | Cmaj7 | A7
 Dm7 | G7 | Cmaj7 | Cmaj7 :|
 
@@ -167,6 +167,27 @@ function write(update) {
 const getSong=k=>data.songs.find(s=>s.id===k)||demo.find(s=>s.id===k);
 const currentSet=()=>data.sets.find(s=>s.id===setId);
 const isDemo=()=>demo.some(s=>s.id===song?.id);
+const originalKey=s=>Score.normalizeKey(s.key??Exchange.readKey(s.source?.header||''));
+const prettyKey=key=>key.replace('#','♯').replace('b','♭');
+const playingKey=s=>prettyKey(Score.transposeKey(originalKey(s),s.shift));
+function keyPicker(value,onChange){
+  const pick=el('select','key-picker');
+  pick.setAttribute('aria-label','Исходная тональность');
+  pick.append(new Option('Не задана',''));
+  const groups=[
+    ['Мажор','C Db D Eb E F F# Gb G Ab A Bb B Cb C#'],
+    ['Минор','Cm C#m Dm D#m Ebm Em Fm F#m Gm G#m Abm Am A#m Bbm Bm']
+  ];
+  for(const [label,keys] of groups){
+    const group=el('optgroup');group.label=label;
+    for(const k of keys.split(' '))group.append(new Option(prettyKey(k),k));
+    pick.append(group);
+  }
+  if(value&&![...pick.options].some(o=>o.value===value))pick.append(new Option(prettyKey(value),value));
+  pick.value=value;
+  pick.onchange=()=>onChange(pick.value);
+  return pick;
+}
 function queue(){
   const set=currentSet();
   if(set)return set.ids.map(getSong).filter(Boolean);
@@ -244,7 +265,8 @@ function sidebar(){
     }
     function addSong(s,i,inSet=false){
       const b=btn(s.title,null,()=>guard(()=>{if(!inSet)setId=null;openSong(s,i)}),'entry');
-      b.replaceChildren(el('span','ordinal',String(i+1).padStart(2,'0')),box('names',el('b','',s.title),s.artist&&el('small','',s.artist)));
+      const meta=[playingKey(s),s.artist].filter(Boolean).join(' · ');
+      b.replaceChildren(el('span','ordinal',String(i+1).padStart(2,'0')),box('names',el('b','',s.title),meta&&el('small','',meta)));
       if(s.id===song?.id&&(!inSet||position===i)&&view!=='edit'){
         b.classList.add('active');b.append(icon('music'));
       }
@@ -285,7 +307,7 @@ function reader(){
     heading.append(ib('Редактировать','edit',()=>songEditor(song)),ib('Настроить вид','options',viewOptions),ib('Другие действия','more',songMenu),btn('Сцена','expand',startStage,'primary'));
   }
   const eyebrow=box('overline',el('span','',set?.title||(isDemo()?'Примеры':'Все песни')),el('span','fraction',(position+1)+' / '+q.length));
-  const title=box('song-heading',eyebrow,el('h1','',song.title));
+  const title=box('song-heading',eyebrow,box('title-line',el('h1','',song.title),box('key-slot')));
   title.append(el('div','by',song.artist));
   const chart=box('chart');chart.id='chart';
   main.append(heading,box('sheet',title,chart));
@@ -300,7 +322,8 @@ function reader(){
   if(q.length>1){
     const prev=ib('Предыдущая песня','prev',()=>move(-1)), next=ib('Следующая песня','next',()=>move(1));
     prev.disabled=!position;next.disabled=position>=q.length-1;
-    const label=box('next-label',el('small','',next.disabled?'Конец списка':'Далее'),el('strong','',q[position+1]?.title||''));
+    const following=q[position+1];
+    const label=box('next-label',el('small','',next.disabled?'Конец списка':'Далее'),el('strong','',following?[following.title,playingKey(following)].filter(Boolean).join(' · '):''));
     const open=btn('Список песен',null,()=>stage||matchMedia('(min-width:821px)').matches?stageList():openLibrary(),'queue-button');
     open.replaceChildren(label,icon('list'));
     main.append(box('pager',prev,open,next));
@@ -311,13 +334,20 @@ function renderScore(){
   const chart=$('#chart');if(!chart)return;
   const size=clamp(song.size,15,38,window.innerWidth>880?29:23);
   chart.replaceChildren();
-  Score.render(chart,song.body,{expanded,semitones:clamp(song.shift,-12,12,0),fontSize:size,columns:[2,3,4,6,8].includes(song.cols)?song.cols:4});
+  Score.render(chart,song.body,{expanded,key:originalKey(song),semitones:clamp(song.shift,-12,12,0),fontSize:size,columns:[2,3,4,6,8].includes(song.cols)?song.cols:4});
+  const slot=$('.key-slot'), key=playingKey(song);
+  slot.replaceChildren();
+  if(!stage||key){
+    const badge=stage?el('strong','key-now',key):btn(key||'Тональность',null,viewOptions,'key-now'+(key?'':' unset'));
+    if(!stage)badge.setAttribute('aria-label',key?'Тональность '+key+'. Транспонировать':'Задать тональность');
+    slot.append(badge);
+  }
   const by=$('.song-heading .by');
-  if(by)by.textContent=[song.artist,song.shift?('Сдвиг '+(song.shift>0?'+':'')+song.shift):''].filter(Boolean).join(' · ');
+  if(by)by.textContent=[song.artist,!stage&&song.shift?((key?'Из '+prettyKey(originalKey(song))+' · ':'Сдвиг ')+(song.shift>0?'+':'')+song.shift):''].filter(Boolean).join(' · ');
 }
 function stageList(){
   const list=box('dialog-list');queue().forEach((s,i)=>{
-    const b=btn((i+1)+'. '+s.title,null,()=>{close();openSong(s,i,true)},'entry '+(i===position?'active':''));
+    const b=btn((i+1)+'. '+[s.title,playingKey(s)].filter(Boolean).join(' · '),null,()=>{close();openSong(s,i,true)},'entry '+(i===position?'active':''));
     list.append(b);
   });
   modal(currentSet()?.title||'Песни',list);
@@ -336,25 +366,32 @@ function settingRow(label,value,min,max,key,change,unit=''){
 }
 function viewOptions(){
   const initial=song;
-  const draft={...song};
+  const draft={...song,key:originalKey(song)};
   let saved=false;
-  const update=(k,v)=>{draft[k]=v;song=draft;renderScore()};
+  const result=el('output','key-result',playingKey(draft)||'—');
+  result.setAttribute('aria-live','polite');
+  const update=(k,v)=>{draft[k]=v;song=draft;result.textContent=playingKey(draft)||'—';renderScore()};
+  const from=keyPicker(draft.key,k=>update('key',k));
+  const keys=box('key-change',
+    box('key-side',el('span','','Исходная'),from),
+    el('span','key-arrow','→'),
+    box('key-side',el('span','','Сейчас'),result));
   const columns=box('setting');
   function layout(c){
     columns.replaceChildren(el('b','','Тактов в строке'),segments([2,3,4,6].map(n=>[n,String(n)]),c,k=>{update('cols',k);layout(k)}));
   }
   layout(song.cols||4);
-  modal('Вид цифровки',
+  modal('Тональность и вид',keys,
     settingRow('Транспозиция',song.shift||0,-11,11,'shift',n=>update('shift',n)),
     settingRow('Аккорды',song.size||(window.innerWidth>880?29:23),15,38,'size',n=>update('size',n),' px'),
     columns,
-    line('Сдвиг меняет аккорды и бас в режиме чтения. Текст песни остаётся в исходной тональности.'),
+    line('Укажите тональность исходных аккордов. Транспозиция меняет аккорды и бас при чтении, сохраняя исходный текст.'),
     box('actions',btn('Сбросить',null,()=>{update('shift',0);update('size',undefined);update('cols',4);save()}),btn('Готово','check',save,'primary')));
   async function save(){
     if(!isDemo()){
-      if(!await write(d=>{const target=d.songs.find(s=>s.id===initial.id);Object.assign(target,{shift:draft.shift,size:draft.size,cols:draft.cols})}))return;
+      if(!await write(d=>{const target=d.songs.find(s=>s.id===initial.id);Object.assign(target,{key:draft.key,shift:draft.shift,size:draft.size,cols:draft.cols})}))return;
     }else Object.assign(demo.find(s=>s.id===draft.id),draft);
-    song=draft;saved=true;close();renderScore();
+    song=draft;saved=true;close();renderScore();sidebar();
   }
   dialog.addEventListener('close',()=>{if(!saved&&song===draft){song=initial;renderScore()}},{once:true});
 }
@@ -375,9 +412,9 @@ async function archive(set){
 function printSongs(songs){
   const host=$('#print');host.replaceChildren();
   for(const s of songs){
-    const sheet=box('paper-print',el('h1','',s.title),el('p','',s.artist));
+    const sheet=box('paper-print',el('h1','',s.title),el('p','',[playingKey(s),s.artist].filter(Boolean).join(' · ')));
     const content=box('');sheet.append(content);host.append(sheet);
-    Score.render(content,s.body,{fontSize:21,semitones:s.shift||0,columns:s.cols||4,expanded:songs.length===1&&expanded});
+    Score.render(content,s.body,{fontSize:21,key:originalKey(s),semitones:s.shift||0,columns:s.cols||4,expanded:songs.length===1&&expanded});
   }
   setTimeout(()=>window.print(),50);
 }
@@ -437,6 +474,7 @@ function songEditor(original,copy=false){
   leaveStage();
   const sample=original&&demo.some(d=>d.id===original.id);
   const base=original?{...original}:{title:'',artist:'',body:''};
+  base.key=originalKey(base);
   if(!original||copy||sample)base.id=id();
   if(sample)base.artist='';
   if(copy)base.title+=' — копия';
@@ -460,6 +498,8 @@ function drawEditor(){
   title.classList.add('title-input');
   title.oninput=()=>{d.title=title.value;dirty=true};
   artist.oninput=()=>{d.artist=artist.value;dirty=true};
+  const keySelect=keyPicker(d.key,k=>{d.key=k;dirty=true});
+  const keyField=box('editor-key',el('span','','Исходная тональность'),keySelect);
   const tools=box('edit-modes'),holder=box('edit-content');
   const rememberBody=v=>{
     if(v===d.body)return;
@@ -515,7 +555,7 @@ function drawEditor(){
       if(!temporary)showNotice('Песня сохранена');
     }else b.disabled=false;
   }
-  main.append(editBar(e.isNew?'Новая песня':'Правка',save,undo),box('composer',title,artist,tools,holder));
+  main.append(editBar(e.isNew?'Новая песня':'Правка',save,undo),box('composer',title,artist,keyField,tools,holder));
   drawBody();
 }
 function addToSet(s){
@@ -578,7 +618,7 @@ function drawSet(){
 }
 
 function mergeLibrary(target,incoming){
-  const key=s=>JSON.stringify([s.title,s.artist||'',s.body,s.shift||0,s.cols||4,s.size||null,s.source||null]);
+  const key=s=>JSON.stringify([s.title,s.artist||'',s.body,originalKey(s),s.shift||0,s.cols||4,s.size||null,s.source||null]);
   const unique=new Map(target.songs.map(s=>[key(s),s.id]));
   const remap=new Map();
   let first=null;
@@ -586,7 +626,7 @@ function mergeLibrary(target,incoming){
     const same=unique.get(key(s)); const fresh=same||id();
     remap.set(s.id,fresh);
     if(!same){
-      const entry={id:fresh,title:s.title||'Без названия',artist:s.artist||'',body:s.body,
+      const entry={id:fresh,title:s.title||'Без названия',artist:s.artist||'',body:s.body,key:originalKey(s),
         size:clamp(s.size,15,38,undefined),cols:[2,3,4,6].includes(s.cols)?s.cols:4,shift:clamp(s.shift,-11,11,0)};
       if(s.source)entry.source=s.source;
       target.songs.push(entry);unique.set(key(s),fresh);

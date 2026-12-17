@@ -5,22 +5,58 @@
   const names = {C:0,D:2,E:4,F:5,G:7,A:9,B:11,H:11};
   const flats = 'C Db D Eb E F Gb G Ab A Bb B'.split(' ');
   const sharps = 'C C# D D# E F F# G G# A A# B'.split(' ');
+  const majors = 'C Db D Eb E F F# G Ab A Bb B'.split(' ');
+  const minors = 'C C# D Eb E F F# G G# A Bb B'.split(' ');
+  const letters = 'CDEFGAB';
+  const pc = n => ((n % 12) + 12) % 12;
+  const pitchOf = (name, accidental) => names[name] + (/[#♯]/.test(accidental) ? 1 : /[b♭]/.test(accidental) ? -1 : 0);
+  function normalizeKey(value) {
+    if (typeof value !== 'string') return '';
+    const m = value.trim().match(/^([a-h])([#♯b♭]?)\s*(m|maj(?:or)?|min(?:or)?|минор|мажор)?$/i);
+    if (!m) return '';
+    const minor = m[3] && m[3] !== 'M' && /^(m|min(?:or)?|минор)$/i.test(m[3]);
+    return m[1].toUpperCase().replace('H','B') + m[2].replace('♭','b').replace('♯','#') + (minor?'m':'');
+  }
+  function transposeKey(value, semitones=0) {
+    const key=normalizeKey(value), n=Math.trunc(semitones)||0;
+    if (!key || !pc(n)) return key;
+    const minor=key.endsWith('m');
+    const pitch=pc(pitchOf(key[0],key[1]||'')+n);
+    let tonic=(minor?minors:majors)[pitch];
+    if (!minor && pitch===6 && key.includes('b')) tonic='Gb';
+    if (minor && pitch===3 && key.includes('#')) tonic='D#';
+    return tonic+(minor?'m':'');
+  }
+  // Match each root and slash bass to the same scale degree in the destination key.
+  function spelling(value,n) {
+    const from=normalizeKey(value);
+    if (!from || !pc(n)) return null;
+    const to=transposeKey(from,n);
+    const steps=letters.indexOf(to[0])-letters.indexOf(from[0]);
+    return (letter,pitch)=>{
+      const name=letters[(letters.indexOf(letter==='H'?'B':letter)+steps+7)%7];
+      const acc=pc(pitch-names[name]);
+      if (acc===0 || acc===1 || acc===11) return name+(acc===1?'#':acc===11?'b':'');
+      return (to.includes('b') || /^(F|Cm|Fm|Gm|Dm)$/.test(to)?flats:sharps)[pitch];
+    };
+  }
   const chordRE = /^([A-H])([#b♭♯]?)((?:(?:maj|min|dim|aug|sus|add|omit|alt|no|m|M|dom|Δ|ø|°|o|[-+0-9#b♭♯(),.>^*–!~°])|\/\d+)*)(?:\/([A-H])([#b♭♯]?))?([>^*!.~,]*)$/;
   const special = /^(?:%|𝄎|N\.?C\.?|n\.?c\.?|\/+|[-–—…]+|[.·•>^*]+|\(?\d{1,2}\/\d{1,2}\)?|𝄌|𝄋|𝄐|D\.[CS]\.|Fine|Coda|Segno)$/;
   const chord = s => s.length < 96 && chordRE.exec(s);
   const isMusic = s => special.test(s) || chord(s);
   const playLimit = 4096;
-  function move(s, n) {
+  function move(s, n, spell) {
     const m = chord(s);
     if (!m || !n || n % 12 === 0) return s;
     const note = (letter, accidental) => {
-      const pitch = names[letter] + (/[#♯]/.test(accidental) ? 1 : /[b♭]/.test(accidental) ? -1 : 0);
+      const pitch = pc(pitchOf(letter,accidental)+n);
+      if (spell) return spell(letter,pitch);
       const table = /[b♭]/.test(accidental) || (!accidental && n < 0) ? flats : sharps;
-      return table[((pitch + n) % 12 + 12) % 12];
+      return table[pitch];
     };
     return note(m[1], m[2]) + m[3] + (m[4] ? '/' + note(m[4], m[5]) : '') + m[6];
   }
-  const shifted = (s,n) => s.replace(/\S+/g, token => move(token, n));
+  const shifted = (s,n,spell) => s.replace(/\S+/g, token => move(token, n, spell));
   const barData = ({start,end,text}) => ({start,end,text});
   const newGroup = (times=1) => ({main:[],alts:[],times});
   const maxDepth = 40;
@@ -233,12 +269,13 @@
     }
     return {sections:result,limited:remaining<=0||work<=0};
   }
-  function transpose(source, semitones) {
+  function transpose(source, semitones, key) {
     const n=Math.trunc(semitones)||0;
     if (!(n%12)) return source;
+    const spell=spelling(key,n);
     let out='',p=0;
     for (const {start,end,text} of parse(source).bars) {
-      out+=source.slice(p,start)+shifted(text,n);
+      out+=source.slice(p,start)+shifted(text,n,spell);
       p=end;
     }
     return out+source.slice(p);
@@ -273,6 +310,7 @@
     const {expanded=false,semitones=0,fontSize=24,columns=4,onBar=null,selected=[]}=opts;
     const selectedOffsets=new Set(selected);
     const steps=Math.trunc(semitones)||0;
+    const spell=spelling(opts.key,steps);
     const cols=Math.min(12,Math.max(1,Math.trunc(columns)||4));
     const parsed=parse(source);
     const chart=expanded?played(parsed):parsed;
@@ -287,7 +325,7 @@
       items.forEach((b,i)=>{
         const selected=selectedOffsets.has(b.start);
         const el=node(row,onBar?'button':'div','bar');
-        const text=shifted(b.text,steps);
+        const text=shifted(b.text,steps,spell);
         if (onBar) {
           el.type='button';
           el.dataset.start=String(b.start);
@@ -356,7 +394,7 @@
     return parsed.bars.map(barData);
   }
   globalThis.Score=Object.freeze({
-    render,transpose,
+    render,transpose,normalizeKey,transposeKey,
     bars:source=>parse(source).bars.map(barData),
     expand:source=>played(parse(source)).sections.flatMap(sec=>sec.items.filter(it=>it.type==='bar').map(it=>it.text))
   });

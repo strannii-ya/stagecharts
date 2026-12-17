@@ -34,5 +34,23 @@ if (typeof require === 'function') require('../score.js');
   equal(transpose('Bb Dm | Eb/G | F7 (2/4)',-2),'Ab Cm | Db/F | Eb7 (2/4)','flat chords');
   equal(transpose('[Тема] x2\n|: D7 | % :| x3',12),'[Тема] x2\n|: D7 | % :| x3','full octave');
   equal(expand('[A] x99\nB | C x99').length,4096,'bounded expansion');
+  const {normalizeKey,transposeKey}=globalThis.Score;
+  equal(normalizeKey('F♯ minor'),'F#m','minor metadata');
+  equal(normalizeKey('B♭'),'Bb','flat key');
+  equal(normalizeKey('CM'),'C','major metadata');
+  equal(normalizeKey('Dm7'),'','seventh chord is not a key');
+  equal(transposeKey('',2),'','no inferred key');
+  equal(transposeKey('Em',2),'F#m','minor transposition');
+  equal(transposeKey('C',-2),'Bb','major with flats');
+  equal(transposeKey('Am',1),'Bbm','readable minor spelling');
+  equal(transpose('Em | C | G | D/F#',1,'Em'),'Fm | Db | Ab | Eb/G','key-aware slash chords');
+  equal(transpose('Dm7 | G7 | Cmaj7 | A7',-2,'C'),'Cm7 | F7 | Bbmaj7 | G7','non-tonic first chord');
+  equal(transpose('F#m | C#7/E# | D | E',1,'F#m'),'Gm | D7/F# | Eb | F','leading tone');
+  const keys='C Db D Eb E F F# Gb G Ab A Bb B Cb C# Cm C#m Dm D#m Ebm Em Fm F#m Gm G#m Abm Am A#m Bbm Bm'.split(' ');
+  for(const key of keys)for(let n=-11;n<=11;n++){
+    const target=transposeKey(key,n);
+    equal(transpose(key,n,key),target,'tonic agrees with displayed key');
+    equal(target.endsWith('m'),key.endsWith('m'),'preserve mode');
+  }
   console.log('Score checks passed');
 })();

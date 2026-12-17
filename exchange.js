@@ -132,9 +132,38 @@
     }
     return value.replace(/^['"]|['"]$/g, '').replace(/''/g, "'");
   }
+  // Some Obsidian vaults already use "key" for unrelated metadata. Never
+  // overwrite it or an indented mapping. Use a namespaced field on collision.
+  const normalizeKey = value => valid(value) ? globalThis.Score?.normalizeKey?.(value) || '' : '';
+  function keyField(header) {
+    let free;
+    for (const name of ['key', 'stagecharts-key']) {
+      const field = new RegExp('^' + name + ':.*$', 'mi').exec(header);
+      if (!field) { free ??= { name, value:'' }; continue; }
+      const comment = field[0].match(/[ \t]+#.*$/)?.[0] || '';
+      const line = field[0].slice(0,field[0].length-comment.length);
+      const value = normalizeKey(attribute(line,name));
+      if (value) return { name, value, line, comment, index:field.index };
+    }
+    return free;
+  }
+  const readKey = header => valid(header) ? keyField(header)?.value || '' : '';
+  function withKey(header, song) {
+    if (song.key === undefined) return header; // Legacy JSON backup.
+    const field = keyField(header), value = normalizeKey(song.key);
+    if (!field || (!field.value && !value)) return header;
+    const line = field.name + ': ' + JSON.stringify(value);
+    if (!field.value) {
+      if (!header) return '---\n' + line + '\n---\n\n';
+      return header.replace('\n', () => '\n' + line + '\n');
+    }
+    const tail = header.slice(field.index + field.line.length);
+    const cleared = field.comment ? tail.trimStart() : tail.slice(1);
+    return header.slice(0,field.index) + (value ? line + tail : cleared);
+  }
   function parseNote(path, raw) {
     const text = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-    const header = text.match(/^---[ \t]*\n[\s\S]*?\n---[ \t]*(?:\n|$)/)?.[0] || '';
+    const header = text.match(/^---[ \t]*\n(?:.*\n)*?---[ \t]*(?:\n|$)/)?.[0] || '';
     const rest = text.slice(header.length);
     let title = attribute(header, 'title') || stem(path);
     const opener = /^[ \t]*(?:\x60{3}|~~~)(?:chords?|chordsheet)[ \t]*\n/im.exec(rest);
@@ -159,7 +188,7 @@
       after: rest.slice(start + lead + body.length), fenced: !!opener,
       closed: !!closer, file: path
     };
-    return { id: uid(), title, artist, body, source };
+    return { id: uid(), title, artist, body, source, key: readKey(header) };
   }
   function markdown(song) {
     const src = song.source;
@@ -175,6 +204,7 @@
         if (hasArtist) header = header.replace(/^artist:.*$/mi, () => 'artist: ' + JSON.stringify(song.artist || ''));
       }
     }
+    header = withKey(header,song);
     if (!src) return header + fence + 'chords\n' + body + '\n' + fence + '\n';
     const text = header + src.before + body + src.after;
     return src.fenced && !src.closed ? text + (text.endsWith('\n') ? '' : '\n') + fence + '\n' : text;
@@ -211,6 +241,11 @@
         (song.artist == null || valid(song.artist)), 'Ошибка в песне из резервной копии');
       if (song.source != null) {
         assert(['header','before','after'].every(k => valid(song.source[k])), 'Ошибка исходной разметки');
+      }
+      if ('key' in song) song.key = normalizeKey(song.key);
+      else if (song.source) {
+        const fromHeader = readKey(song.source.header);
+        if (fromHeader) song.key = fromHeader;
       }
       ids.add(song.id);
     }
@@ -359,5 +394,5 @@
     importNotes(loose,result,'');
     return result;
   }
-  globalThis.Exchange = Object.freeze({ read, markdown, archive });
+  globalThis.Exchange = Object.freeze({ read, readKey, markdown, archive });
 })();

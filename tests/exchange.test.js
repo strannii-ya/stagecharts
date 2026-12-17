@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { deflateRawSync, crc32 } = require('node:zlib');
 require('../exchange.js');
+require('../score.js');
 
 const file = (name, text) => new File([text], name);
 const ticks = '\x60\x60\x60';
@@ -21,6 +22,41 @@ test('markdown round trip preserves YAML, callouts, text and optional chords fen
   assert.equal(Exchange.markdown({ ...songs[0], body:'C | F' }), raw.replace('Am | G %c','C | F'));
   assert.equal(songs[1].title, 'Зима');
   assert.equal(Exchange.markdown(songs[1]), 'Dm | A');
+});
+
+test('Markdown stores the original key, independent of display transposition', async () => {
+  assert.equal(Exchange.readKey('---\nkey: "B♭"\n---\n'), 'Bb');
+  assert.equal(Exchange.readKey(undefined), '');
+  const song = {title:'Лето', artist:'Трио', body:'Bb | F', key:'Bb', semitones:3};
+  const text = Exchange.markdown(song);
+  assert.match(text, /^key: "Bb"$/m);
+  const [parsed] = (await Exchange.read([file('Лето.md',text)])).songs;
+  assert.equal(parsed.key, 'Bb');
+  assert.equal(parsed.body, song.body);
+  const annotated = '---\nkey: F#m  # original\ntags: [тест]\n---\n' + chart('F#m');
+  const [minor] = (await Exchange.read([file('Ночь.md',annotated)])).songs;
+  assert.equal(minor.key, 'F#m');
+  assert.equal(Exchange.markdown({...minor, key:'Bb'}), annotated.replace('key: F#m','key: "Bb"'));
+  const plain = (await Exchange.read([file('День.md','Am | E')])).songs[0];
+  const keyed = Exchange.markdown({...plain, key:'Am'});
+  const [added] = (await Exchange.read([file('День.md',keyed)])).songs;
+  assert.equal(added.key, 'Am');
+  const removed = Exchange.markdown({...added, key:''});
+  const [cleared] = (await Exchange.read([file('День.md',removed)])).songs;
+  assert.equal(cleared.key, '');
+  assert.equal(cleared.body,plain.body);
+});
+
+test('unrelated YAML key and nested metadata survive key edits', async () => {
+  const raw = '---\nkey: "catalog-4"\nextra:\n  key: Dm\n---\n' + chart('Bb');
+  const [song] = (await Exchange.read([file('Тема.md',raw)])).songs;
+  assert.equal(song.key, '');
+  assert.equal(Exchange.markdown(song),raw);
+  const updated = Exchange.markdown({...song, key:'F#m'});
+  assert.equal(updated, raw.replace('---\n','---\nstagecharts-key: "F#m"\n'));
+  const [again] = (await Exchange.read([file('Тема.md',updated)])).songs;
+  assert.equal(again.key,'F#m');
+  assert.equal(Exchange.markdown({...again, key:''}), raw);
 });
 
 test('wikilinks respect folder, duplicate occurrences, NFC and a missing close fence', async () => {
@@ -45,13 +81,16 @@ test('one file containing several charts becomes an ordered set', async () => {
 
 test('lossless archive restoration ignores human-readable mirrors', async () => {
   const library = {
-    songs:[{id:'one',title:'Тест',artist:'Группа',body:'[Куплет]\nAm | F',semitones:-2, fontSize:25}],
+    songs:[{id:'one',title:'Тест',artist:'Группа',body:'[Куплет]\nAm | F',key:'Am',semitones:-2, fontSize:25},
+      {id:'legacy',title:'Пример',body:'Am'}],
     sets:[{id:'s',title:'Концерт',ids:['one','one']}]
   };
   const zip = await Exchange.archive(library);
   assert.equal(zip.type,'application/zip');
   const result = await Exchange.read([file('backup.zip',zip)]);
   assert.deepEqual(result, {...library,warnings:[]});
+  const json = JSON.stringify({format:'stagecharts',version:1,...library});
+  assert.deepEqual(await Exchange.read([file('backup.json',json)]), result);
   const broken = await Exchange.read([file('broken.zip', zip.slice(0,zip.size-8))]);
   assert.equal(broken.songs.length,0);
   assert.equal(broken.warnings.length,1);

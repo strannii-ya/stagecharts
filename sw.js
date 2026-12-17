@@ -1,7 +1,7 @@
 'use strict';
 
 // Change VERSION whenever a file in the application shell changes.
-const VERSION = '1.0.2';
+const VERSION = '1.1.0';
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'stagecharts:' + encodeURIComponent(SCOPE.pathname) + ':shell:';
 const CACHE = PREFIX + VERSION;
