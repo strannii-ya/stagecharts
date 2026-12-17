@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Цифровки</title>
+  <rect width="512" height="512" rx="112" fill="#087568"/>
+  <g fill="#FFFEF3">
+    <rect x="110" y="126" width="30" height="260" rx="6"/>
+    <rect x="158" y="126" width="14" height="260" rx="4"/>
+    <circle cx="211" cy="214" r="20"/>
+    <circle cx="211" cy="298" r="20"/>
+    <circle cx="301" cy="214" r="20"/>
+    <circle cx="301" cy="298" r="20"/>
+    <rect x="340" y="126" width="14" height="260" rx="4"/>
+    <rect x="372" y="126" width="30" height="260" rx="6"/>
+  </g>
+</svg>

@@ -1,0 +1,134 @@
+.be-root {
+  --be-surface: color-mix(in srgb, var(--panel) 64%, var(--soft));
+  --be-active: color-mix(in srgb, var(--accent) 14%, var(--panel));
+  --be-gap: clamp(4px, 1.3vw, 8px);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--ink);
+  gap: 18px;
+  container-type: inline-size;
+}
+.be-chart { min-width: 0; }
+.be-empty {
+  padding: clamp(24px, 10vw, 60px) 15px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 15px;
+}
+.be-tray {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  border-radius: 17px 17px 0 0;
+  padding: 9px 10px max(10px, env(safe-area-inset-bottom));
+  border: 1px solid var(--line);
+  background: var(--be-surface);
+  color: var(--ink);
+  box-shadow: 0 -7px 20px rgb(0 0 0 / 4%);
+  display: grid;
+  gap: var(--be-gap);
+  width: 100%;
+  max-width: 720px;
+  align-self: center;
+  box-sizing: border-box;
+}
+.be-tray button, .be-tray input, .be-tray select {
+  min-width: 0;
+  margin: 0;
+  min-height: 43px;
+  border-radius: 9px;
+  padding: 6px 4px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 1.14;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  box-sizing: border-box;
+}
+.be-tray button {
+  touch-action: manipulation;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.be-tray button:disabled { opacity: .4; cursor: default; }
+.be-tray button[aria-pressed=true],
+.be-tray button:not(:disabled):active {
+  background: var(--be-active);
+  color: var(--accent);
+  border-color: transparent;
+}
+.be-tray button:focus-visible, .be-tray input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.be-tray input.be-input {
+  flex: 1 1 0;
+  width: 1px;
+  padding-inline: 9px;
+  font-size: 17px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.be-tray .be-section-count {
+  font-size: 16px;
+  width: 61px;
+  text-align: center;
+  padding-inline: 2px;
+}
+.be-idle, .be-options, .be-tabs, .be-keys {
+  display: grid;
+  gap: var(--be-gap);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.be-tabs { grid-template-columns: 1.16fr .74fr 1.2fr 1fr; gap: 2px; }
+.be-tabs button { font-size: 14px; min-height: 39px; background: transparent; padding: 3px 1px; border-color: transparent; }
+.be-tray .be-done { color: var(--accent); font-weight: 680; }
+.be-tray .be-primary { color: var(--accent-ink); background: var(--accent); border-color: transparent; }
+.be-tray .be-danger { color: var(--warn); }
+.be-sub {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 520;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+.be-tray > .be-sub { text-align: center; padding-bottom: 3px; }
+.be-row, .be-repeat { display: flex; gap: var(--be-gap); align-items: center; }
+.be-row > button { padding-inline: 10px; }
+.be-row .be-sub { max-width: 25%; }
+.be-tray .be-plus, .be-tray .be-x, .be-repeat button:not([class]) {
+  flex: 0 0 43px;
+  font-size: 22px;
+  font-weight: 400;
+  padding-inline: 0;
+}
+.be-tray .be-x { background: transparent; color: var(--muted); border-color: transparent; }
+.be-keys { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.be-keys button { font-size: clamp(14px, 4.1cqw, 18px); padding: 4px 0; letter-spacing: -.025em; }
+.be-keys .be-note { font-size: 20px; font-weight: 650; color: var(--accent); }
+.be-keys button:nth-child(8), .be-keys button:nth-child(9), .be-keys button:last-child { font-size: 21px; }
+.be-options button { font-size: 14px; }
+.be-count { flex: 0 0 39px; font-size: 18px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.be-repeat .be-primary { flex: 1; }
+.be-repeat .be-danger { min-width: 21%; }
+.be-error { font-size: 14px; text-align: center; color: var(--warn); line-height: 1.35; }
+.be-error:empty { display: none; }
+@media (hover: hover) {
+  .be-tray button:not(:disabled):hover { border-color: var(--accent); }
+}
+@container (max-width: 335px) {
+  .be-tray { padding-inline: 4px; --be-gap: 4px; }
+  .be-tray .be-tabs button, .be-options button, .be-idle button, .be-repeat button { font-size: 13px; }
+  .be-row > button { padding-inline: 4px; }
+  .be-row .be-sub { font-size: 12px; }
+  .be-keys .be-key { font-size: 13px; }
+}
+@media (max-height: 520px) {
+  .be-tray { position: static; }
+}
