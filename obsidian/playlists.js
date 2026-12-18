@@ -1,6 +1,6 @@
 'use strict';
 const {parseNote}=require('./notation');
-const {readSong,saveNote,linked,entry,defaultLists,playable}=require('./songs');
+const {readSong,saveNote,linked,entry,defaultLists,playable,isMarkdown}=require('./songs');
 const {t}=require('./i18n');
 
 const localPath=(folder,name)=>(folder.path==='/'?'':folder.path+'/')+name+'.md';
@@ -105,9 +105,11 @@ function playlistDraft(app,set){
     return fallback.error?[]:[fallback];
   });
   const songs=new Map(set.tracks.filter(t=>t.song).map(t=>[t.song.file,t.song]));
+  // Only siblings and songs already linked by this set belong in the picker.
+  // In particular, do not descend into folders or index the rest of the vault.
   const choices=[];
-  for(const file of app.vault.getMarkdownFiles()){
-    if(file===existing?.file) continue;
+  for(const file of new Set([...folder.children,...songs.keys()])){
+    if(!isMarkdown(file) || file===existing?.file) continue;
     const meta=app.metadataCache.getFileCache?.(file);
     if(!songs.has(file) && meta?.sections && !meta.sections.some(s=>s.type==='code' || s.type==='callout' || s.type==='blockquote')) continue;
     const song=songs.get(file), {title,artist}=meta?.frontmatter || {};
@@ -117,10 +119,29 @@ function playlistDraft(app,set){
   const collator=new Intl.Collator('ru',{numeric:true,sensitivity:'base'});
   choices.sort((a,b)=>Number(b.file.parent===folder)-Number(a.file.parent===folder) || collator.compare(a.title,b.title));
 
-  async function onPick({file}){
+  // An explicit reference can reach a song elsewhere. Resolve just that
+  // target, and defer reading its contents until the user picks it.
+  function byReference(text){
+    let file,link;
+    if(/^\[\[[^\[\]\r\n]+\]\]$/.test(text)){
+      [link]=parseNote(text).links;
+      if(!link) return;
+      file=linked(app,link,existing?.file || {parent:folder,path:localPath(folder,'Setlist')});
+    }else if(text.includes('/') && !/[\[\]\r\n]/.test(text)){
+      // An unqualified name (even Song.md) is a local search. Use /Song.md
+      // to explicitly select a file at the top level of the vault.
+      const path=text.replace(/^\//,'');
+      file=app.vault.getAbstractFileByPath(/\.md$/i.test(path)?path:path+'.md');
+    }
+    if(!isMarkdown(file) || file===existing?.file) return;
+    return {file,path:file.path,title:link?.alias || songs.get(file)?.title || file.basename,
+      link,body:link?text:undefined};
+  }
+  async function onPick({file,link,body}){
     if(!songs.has(file)) songs.set(file,await readSong(app,file));
-    const selected=entry(songs.get(file));
+    const selected=entry(songs.get(file),link);
     if(selected.error) throw Error(selected.error);
+    if(body) originals.set(selected,{body});
     return selected;
   }
   async function save(items,name){
@@ -144,7 +165,7 @@ function playlistDraft(app,set){
     return {target:source.file,id:'note:'+source.file.path,title:source.title,source,tracks:items,
       kind:'set',mode:'open',fromSong:set.fromSong};
   }
-  return {items:initial,choices,onPick,save,
+  return {items:initial,choices,byReference,onPick,save,
     name:existing?undefined:suggestedName(folder),folder:folder.path};
 }
 module.exports={playlistDraft,canEditList};

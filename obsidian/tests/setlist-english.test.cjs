@@ -38,6 +38,9 @@ test('English setlist creation keeps Russian song names, headings and paths inta
   search.value='не найдено';search.dispatchEvent({type:'input'});
   assert.equal(get('.stc-entries .stc-hint').textContent,'No matches');
   search.value='елка';search.dispatchEvent({type:'input'});
+  assert.equal(get('.stc-entry'),null);
+  assert.match(get('.stc-entries').textContent,/another folder/);
+  search.value='[[Демо/Ёлка]]';search.dispatchEvent({type:'input'});
   await click('Add · Демо/Ёлка.md');
   await click('Move up · 2 · Ёлка');
   assert.ok(btn('Move down · 1 · Ёлка'));

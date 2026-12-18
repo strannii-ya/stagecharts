@@ -3,7 +3,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const read = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
-const dir = path.resolve(process.argv[2] || path.join(__dirname, 'build'), 'stagecharts');
+const emitRoot = process.argv[2] === '--root';
+const out = emitRoot ? undefined : process.argv[2];
+const dir = path.resolve(out || path.join(__dirname, 'build'), 'stagecharts');
 const manifestText=read('../manifest.json');
 const manifest = JSON.parse(manifestText);
 const license = read('../LICENSE').trimEnd();
@@ -49,4 +51,10 @@ fs.mkdirSync(dir, {recursive:true});
 fs.writeFileSync(path.join(dir,'main.js'),bundle);
 fs.writeFileSync(path.join(dir,'manifest.json'),manifestText);
 fs.writeFileSync(path.join(dir,'styles.css'),[read('stage.css'),scope('../score.css'),scope('../bars.css'),read('editor.css'),read('palette.css'),read('fonts.css'),read('playlist-editor.css')].join('\n'));
+// Obsidian checks the files at the repository root against the release assets.
+if (emitRoot) {
+  for (const name of ['main.js', 'styles.css']) {
+    fs.copyFileSync(path.join(dir, name), path.resolve(__dirname, '..', name));
+  }
+}
 console.log('Stagecharts '+manifest.version+' — '+dir);

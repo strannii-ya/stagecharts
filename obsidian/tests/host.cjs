@@ -65,13 +65,18 @@ class Events extends EventHub {
   trigger(name,...args){for(const cb of this._listeners[name]||[])cb(...args)}
 }
 class Vault extends Events {
-  root=new TFolder('/');files=new Map([['/',this.root]]);writes=[];
+  root=new TFolder('/');files=new Map([['/',this.root]]);byName=new Map();writes=[];
   ensure(p){
     if(p==='.'||p==='')return this.root;
     if(this.files.has(p))return this.files.get(p);
     const folder=new TFolder(p,this.ensure(path.dirname(p)));this.files.set(p,folder);return folder;
   }
-  add(p,txt){const f=new TFile(p,this.ensure(path.dirname(p)),txt);this.files.set(p,f);return f}
+  add(p,txt){
+    const f=new TFile(p,this.ensure(path.dirname(p)),txt);
+    this.files.set(p,f);
+    if(!this.byName.has(f.name)) this.byName.set(f.name,p);
+    return f;
+  }
   getRoot(){return this.root}
   getAbstractFileByPath(p){return this.files.get(p)||null}
   getFileByPath(p){const f=this.files.get(p);return f instanceof TFile?f:null}
@@ -105,7 +110,7 @@ class App {
   vault=new Vault();workspace=new Workspace();scope=new Scope();
   metadataCache={getFirstLinkpathDest:(p,source)=>{
     const target=p.endsWith('.md')?p:p+'.md';
-    return this.vault.getFileByPath(path.join(path.dirname(source),target)) || this.vault.getFileByPath(target) || this.vault.getMarkdownFiles().find(f=>f.name===target) || null;
+    return this.vault.getFileByPath(path.join(path.dirname(source),target)) || this.vault.getFileByPath(target) || this.vault.getFileByPath(this.vault.byName.get(target));
   },getFileCache:f=>({})};
 }
 class MarkdownRenderChild extends Component {constructor(el){super();this.containerEl=el}}

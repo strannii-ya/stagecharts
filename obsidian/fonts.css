@@ -25,7 +25,7 @@
    fixed advance before measuring. The em follows suffixes and bass notes. */
 .stc-root .sc-score[data-stc-font="din"] .sc-sharp {
   display:inline-block; width:.27em; height:.51em; margin-inline:.03em;
-  vertical-align:.15em; position:relative; overflow:hidden; text-indent:1em; white-space:nowrap;
+  vertical-align:.15em; position:relative; overflow:hidden; padding-top:.51em; white-space:nowrap;
 }
 .stc-root .sc-score[data-stc-font="din"] .sc-sharp::before {
   content:""; position:absolute; inset:0; background:currentColor;
@@ -45,7 +45,7 @@
   justify-content:center; text-align:center;
 }
 .stc-root .sc-score[data-stc-align="left"] .sc-notes {
-  justify-content:flex-start; text-align:left; column-gap:.26em;
+  justify-content:flex-start; text-align:left; gap:0 .26em;
   padding-left:clamp(4px,.22em,6px);
 }
 .stc-root .sc-score[data-stc-align="left"] .sc-notes.sc-start {padding-left:14px}
@@ -64,7 +64,7 @@
 .stc-root .sc-score .sc-row .sc-notes.stc-fitted {
   container-type:inline-size; font-size:var(--sc-fs);
   --stc-gap:clamp(3px,calc(.2 * var(--sc-fs)),4px);
-  column-gap:var(--stc-gap);
+  gap:0 var(--stc-gap);
 }
 .stc-root .sc-notes.stc-fitted > :is(.sc-chord,.sc-meter) {
   --stc-room:calc(100cqw - 1px - var(--stc-spaces) * var(--stc-gap));

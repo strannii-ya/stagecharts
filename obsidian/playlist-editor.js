@@ -50,7 +50,7 @@ function dragRow(list,from,event,finish){
   return ()=>stop(false);
 }
 
-function mountPlaylistEditor(panel,{items,choices,onSave,onCancel,onPick,name,folder}){
+function mountPlaylistEditor(panel,{items,choices,byReference,onSave,onCancel,onPick,name,folder}){
   // The same chart can occur more than once, with distinct captions or arrangements.
   const draft=items.slice();
   const top=element(panel,'div','panel-top');
@@ -79,7 +79,7 @@ function mountPlaylistEditor(panel,{items,choices,onSave,onCancel,onPick,name,fo
   const alert=element(panel,'div','warning');
   alert.setAttribute('role','alert');
   const search=element(panel,'input','filter');
-  search.type='search';search.placeholder=t('Песня, исполнитель или путь','Song, artist, or file path');
+  search.type='search';search.placeholder=t('Песня, исполнитель или [[ссылка]]','Song, artist or [[link]]');
   search.setAttribute('aria-label',t('Поиск песни','Search songs'));
   const list=element(panel,'div','entries');
   const addLabel=t('Добавить песню','Add song');
@@ -200,9 +200,14 @@ function mountPlaylistEditor(panel,{items,choices,onSave,onCancel,onPick,name,fo
   search.oninput=()=>{
     list.replaceChildren();list.scrollTop=0;
     alert.textContent='';
-    const query=normalize(search.value.trim());
-    const results=choices.filter(c=>normalize([c.title,c.artist,c.path].join(' ')).includes(query));
-    if(!results.length) element(list,'div','hint',t('Совпадений нет','No matches'));
+    const text=search.value.trim(), query=normalize(text);
+    const direct=byReference?.(text);
+    const results=direct?[direct]:choices.filter(c=>normalize([c.title,c.artist,c.path].join(' ')).includes(query));
+    if(!results.length){
+      element(list,'div','hint',t('Совпадений нет','No matches'));
+      if(byReference) element(list,'div','hint',t('Для песни из другой папки вставьте [[Папка/Песня]] или путь от корня хранилища.',
+        'For a song in another folder, paste [[Folder/Song]] or the path from the vault root.'));
+    }
     function show(start){
       for(const choice of results.slice(start,start+50)){
         const b=control(list,'entry',t('Добавить','Add')+' · '+choice.path,()=>run(async()=>{
@@ -211,7 +216,7 @@ function mountPlaylistEditor(panel,{items,choices,onSave,onCancel,onPick,name,fo
           list.scrollTop=list.scrollHeight;
         }));
         const name=element(b,'span','track',choice.title);
-        element(name,'span','sample',choice.path);
+        element(name,'span','sample',choice.path+(choice.link?.heading?'#'+choice.link.heading:''));
       }
       if(start+50<results.length){
         const moreLabel=t('Показать ещё','Show more');

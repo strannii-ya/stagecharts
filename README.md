@@ -273,7 +273,9 @@ stagecharts: setlist
 
 ### Build and switch sets
 
-Run **Create setlist from folder** and name the show. Drag songs by their handles or use the arrows to change the order. **Add song** searches the vault. Removing a song from the set leaves its note intact. **Save** creates a note with the setlist property.
+Run **Create setlist from folder** and name the show. Drag songs by their handles or use the arrows to change the order. Removing a song from the set leaves its note intact. **Save** creates a note with the setlist property.
+
+**Add song** searches the setlist's folder and songs already linked in the set. It skips subfolders. For a song elsewhere, paste a path from the vault root, such as `Live/Breakwater.md`, or a link like `[[Live/Breakwater#Acoustic|Acoustic encore]]`. Select the result to add it.
 
 To edit a set, leave full screen, tap **Setlist** or the song counter and choose **Edit setlist**. If your list has headings, nested notes or several links on one line, choose **Open setlist note** and edit the Markdown directly to keep your layout.
 
@@ -346,17 +348,19 @@ Set the key explicitly, for example `key: "F#m"`. Stagecharts also reads `stagec
 
 ### Local data
 
-Stagecharts works offline and sends no song data to a server. It reads linked notes and neighboring Markdown files to build a set. The song picker uses filenames and note metadata across the vault. Saving a chart or setlist updates Markdown. Display preferences, section colors, paths, arrangement identifiers and transpositions live in the plugin's `data.json` in that vault. Include this file when transferring settings to another device.
+Stagecharts works offline and sends no song data to a server. Folder navigation reads Markdown notes directly in that folder. The setlist editor uses local filenames and metadata, plus songs you've linked. It can open a song elsewhere by its path or link without scanning the rest of the vault.
+
+Saving a chart or setlist updates the Markdown note. The plugin keeps display preferences, section colors, paths, arrangement identifiers and transpositions in `data.json` in that vault. Include this file when transferring settings to another device.
 
 ### Build from source
 
-Use Node.js 20 or later. You don't need to install any dependencies.
+Use Node.js 20 or later. The build has no third-party dependencies.
 
 ```sh
-node obsidian/build.cjs
-node --test obsidian/tests/*.test.cjs tests/*.test.js
+npm run build
+npm test
 ```
 
-The installable folder is `obsidian/build/stagecharts`. Run `python3 obsidian/package.py` to create the full kit and the three-file update ZIP.
+The build writes `main.js` and `styles.css` next to `manifest.json` at the repository root. You can also build just the installable folder, `obsidian/build/stagecharts`, with `node obsidian/build.cjs`. Run `python3 obsidian/package.py` to create the full kit and the three-file update ZIP.
 
 [Russian installation and usage guide](obsidian/README.md) · [Earlier standalone web app](docs/web-app.ru.md)

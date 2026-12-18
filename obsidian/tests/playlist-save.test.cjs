@@ -12,6 +12,11 @@ const position=()=>find('.stc-counter')?.textContent;
 const nameField=()=>find('.stc-playlist-file input');
 const song=()=>find('.stc-song').textContent;
 const edit=async()=>{await click('Сет-лист');await click('Править сет-лист');};
+function search(text){
+  const field=find('.stc-playlist-editor').querySelectorAll('input').find(input=>input.type==='search');
+  field.value=text;
+  field.dispatchEvent({type:'input'});
+}
 
 async function fixture(t){
   const plugin=loadPlugin(process.env.PLUGIN_DIR);
@@ -40,6 +45,8 @@ test('create, reorder, remove, repeat and reopen a named concert even with a dif
   nameField().value='Концерт';
   await click('Переместить вверх · 2 · Тучи');
   await click('Добавить песню');
+  assert(!find('.stc-entries').textContent.includes('Демо/01 Снег.md'));
+  search('Демо/01 Снег');
   await click('Добавить · Демо/01 Снег.md');
   await click('Добавить песню');
   await click('Добавить · Live/10 Тучи.md');
@@ -159,6 +166,9 @@ test('a folder just for concerts can start empty and reference charts elsewhere'
   assert(btn('Сохранить').disabled);
   nameField().value='Летний вечер';
   await click('Добавить песню');
+  assert(!find('.stc-entry'));
+  assert.match(find('.stc-entries').textContent,/\[\[Папка\/Песня\]\]/);
+  search('Live/10 Тучи.md');
   await click('Добавить · Live/10 Тучи.md');
   await click('Сохранить');
   assert.equal(song(),'Тучи');
@@ -167,6 +177,64 @@ test('a folder just for concerts can start empty and reference charts elsewhere'
   await edit();
   await click('Отмена');await click('Готово');
   assert.equal(song(),'Тучи');
+});
+
+test('the picker looks only at siblings and the songs explicitly linked by this set',async t=>{
+  const {app,vault,snow,clouds,other}=await fixture(t);
+  const list=vault.add('Live/!Лотте.md','---\nstagecharts: setlist\n---\n[[Демо/01 Снег|На бис]]\n[[01 Снег]]\n[[Демо/01 Снег]]');
+  const tucked=vault.add('Live/Архив/Огонь.md',chart('E'));
+  const top=vault.add('01 Снег.md',chart('G'));
+  vault.add('Демо/Черновик.md',chart('F'));
+  vault.add('Live/cover.png','');
+  vault.getMarkdownFiles=()=>assert.fail('The picker must not scan the vault');
+  const checked=[],read=[];
+  app.metadataCache.getFileCache=file=>{
+    checked.push(file);
+    return {sections:[{type:file.basename==='Заметки'?'paragraph':'code'}]};
+  };
+  const readFile=vault.read.bind(vault);
+  vault.read=file=>{read.push(file);return readFile(file);};
+  const draft=playlistDraft(app,await loadSet(app,list));
+  assert.deepEqual(draft.choices.map(c=>c.file.path).sort(),[snow.path,clouds.path,other.path].sort());
+  assert.deepEqual(checked,[snow,clouds,vault.getFileByPath('Live/Заметки.md'),other]);
+  assert.deepEqual(read,[list,other,snow]);
+  assert.equal(draft.byReference('01 Снег.md'),undefined);
+  assert.equal(draft.byReference('/01 Снег.md').file,top);
+  assert.equal(draft.byReference('[[01 Снег]]').file,snow);
+  for(const query of ['Огонь','Черновик','Live/Архив','Демо/Чер','[[Черновик','Live/cover.png','[[!Лотте]]','[[https://example.com]]']){
+    assert.equal(draft.byReference(query),undefined);
+  }
+  const pick=draft.byReference('Live/Архив/Огонь');
+  assert.equal(pick.file,tucked);
+  assert.equal(draft.byReference('[[Архив/Огонь]]').file,tucked);
+  assert.deepEqual(read,[list,other,snow]);
+  const added=await draft.onPick(pick);
+  assert.deepEqual(read,[list,other,snow,tucked]);
+  const source=list.text;
+  await draft.save([...draft.items,added]);
+  assert.equal(list.text,source+'\n[[Live/Архив/Огонь]]');
+  assert.deepEqual((await loadSet(app,list)).tracks.map(t=>t.song.file),[other,snow,other,tucked]);
+});
+
+test('pasting a wikilink to another folder keeps the chosen arrangement and alias',async t=>{
+  const {plugin,app,vault,other,created}=await fixture(t);
+  other.text+='\n## Акустика\n'+chart('D');
+  const folder=vault.ensure('Вечер');
+  await plugin.launch(folder,'new-set');
+  await click('Добавить песню');
+  search('[[Демо/01 Снег#Ошибка]]');
+  await click('Добавить · Демо/01 Снег.md');
+  assert.match(find('.stc-warning').textContent,/не найден/);
+  const link='[[Демо/01 Снег#Акустика|На бис]]';
+  search(link);
+  assert.match(find('.stc-entry').textContent,/Акустика/);
+  await click('Добавить · Демо/01 Снег.md');
+  await click('Сохранить');
+  assert.equal(created[0].text,'---\nstagecharts: setlist\n---\n\n1. '+link+'\n');
+  const [track]=(await loadSet(app,created[0])).tracks;
+  assert.equal(track.title,'На бис');
+  assert.equal(track.song.file,other);
+  assert.equal(track.block,1);
 });
 
 test('new links keep a selected arrangement and exclude unreadable folder items',async t=>{

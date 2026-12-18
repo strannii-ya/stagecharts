@@ -252,7 +252,7 @@
 /* Long chains scroll independently of the row's fixed controls. */
 .stc-root .stc-part-members {
   display:flex; flex:1; min-width:0; align-items:center;
-  overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:thin;
+  overflow-x:auto; overscroll-behavior-x:contain;
 }
 .stc-root .stc-parts .stc-part-members .stc-color-row {
   flex:1; min-width:0; margin:0; padding:10px; background:var(--wash,var(--paper));

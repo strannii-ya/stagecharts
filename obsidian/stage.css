@@ -29,9 +29,9 @@
 }
 /* Obsidian supplies its own dismiss button, including a circular one on iOS.
    This modal has its own safe-area-aware header and exit controls. */
-.stc-container > .modal-close-button,
-.stc-container .stc-modal > :is(.modal-header,.modal-header-button,.modal-close-button,.modal-title) {
-  display:none !important;
+.modal-container.stc-container > .modal-close-button,
+.modal-container.stc-container .modal.stc-modal > :is(.modal-header,.modal-header-button,.modal-close-button,.modal-title) {
+  display:none;
 }
 .stc-container .stc-modal .stc-root.stc-full {
   --st: max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px));
@@ -48,7 +48,7 @@
 .is-mac:not(.is-mobile) .stc-container .stc-modal .stc-root { --st: 0px; }
 .is-mac:not(.is-mobile) .stc-modal .stc-root :is(.stc-header,.stce-top) {padding-left:max(80px,calc((100% - 1150px)/2))}
 .stc-root, .stc-root * { box-sizing:border-box }
-.stc-root [hidden] {display:none !important}
+.stc-container .stc-root [hidden] {display:none}
 .stc-root button.stc-button {
   --icon-size:20px; --icon-color:currentColor; --icon-stroke:1.85px;
   display:inline-flex; gap:7px; align-items:center; justify-content:center;

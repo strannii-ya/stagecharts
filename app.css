@@ -16,7 +16,7 @@
   --line:#333f3c;--muted:#a2b3ad;--soft:#233f37;--warn:#ff956d;--shade:#fff1}
 }
 *{box-sizing:border-box}
-[hidden]{display:none!important}
+body [hidden]{display:none}
 body{margin:0;color:var(--ink);background:var(--bg);overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent}
 h1,h2,h3,p,pre{margin:0}
 h1{font-size:clamp(30px,3.8vw,48px);line-height:1.08;letter-spacing:-.043em;font-weight:730}
@@ -51,7 +51,7 @@ button:disabled{cursor:default;opacity:.34}
 .segments .ctl{min-width:0;flex:1;min-height:34px;color:var(--muted);padding:6px 9px;font-size:14px;border-radius:9px}
 .segments .ctl[aria-pressed=true]{background:var(--panel);box-shadow:0 1px 5px #12281b16;color:var(--ink);font-weight:650}
 #shell{display:grid;grid-template-columns:var(--aside) minmax(0,1fr);align-items:start;max-width:1640px;margin:auto}
-#library{position:sticky;top:0;display:flex;flex-direction:column;gap:16px;padding:calc(var(--top) + 22px) 20px max(12px,var(--bottom)) max(20px,var(--left));height:100vh;height:100dvh;min-height:330px}
+#library{position:sticky;top:0;display:flex;flex-direction:column;gap:16px;padding:calc(var(--top) + 22px) 20px max(12px,var(--bottom)) max(20px,var(--left));height:100vh;min-height:330px}
 .brand,.shelf-actions,.shelf-end,.setrow,.topline,.below,.overline,.pager,.queue-button,.actions,.stepper,.setting,.modal-head,.edit-modes,.sort-row{display:flex;align-items:center}
 .brand{gap:10px;margin-bottom:7px}
 .brand img{border-radius:8px}
@@ -86,7 +86,7 @@ button:disabled{cursor:default;opacity:.34}
 .net-state,.wake{color:var(--muted);font-size:12px;text-align:right}
 .net-state.good{color:var(--accent)}
 .net-state::before{display:inline-block;content:'';margin-right:6px;height:6px;width:6px;vertical-align:2px;border-radius:50%;background:currentColor}
-#main{position:relative;isolation:isolate;min-width:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--line);padding-left:var(--left);padding-right:var(--right)}
+#main{position:relative;isolation:isolate;min-width:0;min-height:100vh;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--line);padding-left:var(--left);padding-right:var(--right)}
 .topline,.sheet,.pager,.composer{width:100%;max-width:980px;margin:0 auto}
 .topline{padding:calc(18px + var(--top)) var(--pad) 0;gap:6px;position:relative;z-index:2}
 .by:empty{display:none}
@@ -155,9 +155,14 @@ body.stage,body[data-view=edit],body[data-view=set]{background:var(--panel)}
 .sort-row .ordinal{min-width:24px}
 .picker{border-top:1px solid var(--line);margin-top:6px}
 .picker .entry{flex-wrap:wrap;gap:7px}
-dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:18px 22px 22px;width:min(450px,94%);max-width:100%;max-height:88vh;max-height:88dvh;border-radius:21px;box-shadow:0 20px 85px #091c1826;overscroll-behavior:contain}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:18px 22px 22px;width:min(450px,94%);max-width:100%;max-height:88vh;border-radius:21px;box-shadow:0 20px 85px #091c1826;overscroll-behavior:contain}
 dialog::backdrop{background:#0b211e69;backdrop-filter:blur(3px)}
-body:has(dialog[open]){overflow:hidden}
+body.dialog-open{overflow:hidden}
+@supports (height:100dvh){
+  #library{height:100dvh}
+  #main{min-height:100dvh}
+  dialog{max-height:88dvh}
+}
 .modal-head{justify-content:space-between;margin-bottom:15px;gap:10px}
 .modal-head .icon-only{margin-right:-5px;color:var(--muted)}
 .menu{display:grid;gap:1px;margin:4px -8px}
@@ -233,12 +238,10 @@ dialog .net-state{text-align:left;font-size:14px}
 }
 @media print{
   :root,:root[data-theme]{color-scheme:light;--ink:#000;--panel:#fff;--line:#ccc;--accent:#16493d;--muted:#444;--warn:#932b13}
-  body{background:white!important;color:black}
-  #shell,dialog,#notice{display:none!important}
-  #print[hidden]{display:block!important}
-  .paper-print{break-before:page}
-  .paper-print:first-child{break-before:auto}
+  body,body[data-view]{background:white;color:black}
+  #shell,body[data-view] #shell,dialog,#notice{display:none}
+  #print[hidden]{display:block}
+  .paper-print+.paper-print{page-break-before:always}
   .paper-print h1{font-size:25px}
   .paper-print>p{margin:3px 0 18px;font-size:14px}
-  .sc-part{break-inside:avoid}
 }

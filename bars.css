@@ -163,7 +163,7 @@
 }
 .be-chart .sc-edit .sc-row > .sc-bar.sc-selected {
   position:relative; z-index:1; border-radius:6px;
-  background:var(--soft); background:var(--be-wash);
+  background:var(--be-wash,var(--soft));
   box-shadow:inset 0 0 0 2px var(--be-cursor);
 }
 .be-chart .sc-bar.be-add-after::after {

@@ -6,23 +6,17 @@ Write chord charts in Markdown and transpose songs for each setlist. Show repeat
 
 ## Long description
 
-Keep one Markdown note per song and link the songs in the order you'll play them. You can open with the full band and bring the same tune back for an acoustic encore, with both arrangements in one note.
+Keep one Markdown note per song, then link the songs in the order you'll play them. If the singer calls for a key change at soundcheck, take the song up a whole step for tonight's set. Em becomes F♯m and D/F♯ becomes E/G♯. Your original chart stays in Em.
 
-Write out the verse once, including the first and second endings. The next time around, one line takes you all the way to the chorus.
+Write the verse once and use one line to bring it back.
 
-`[Verse 2] -> [Pre-Chorus] -> [Chorus]`
+[Verse 2] -> [Pre-Chorus] -> [Chorus]
 
-If you change a chord at rehearsal, both verses update. Add a half-time cue at the bridge, mark the break in the last bar and show the band where to cut off.
+Change a chord at rehearsal and both verses update. Enter chords with the keypad in Bars, type them in Text or move whole sections in Form. Add cues for the break, the half-time bridge and the final cutoff.
 
-Say the singer wants the song up a whole step tonight. Transpose it for this setlist and Em becomes F♯m. The bass line moves with the chords, so D/F♯ becomes E/G♯. Your note stays in the original key.
+On stage, keep repeat signs and numbered endings to fit more music on screen. Choose Expand to read every bar in playing order. Tap to turn the page and swipe to change songs. If someone calls a tune out of order, find it by title or artist.
 
-On stage, keep the repeat signs for a compact chart or choose **Expand** to read straight through, with each ending written out where you play it. In full screen, tap to turn the page and swipe to change songs. If someone calls a tune out of order, find it by title or artist.
-
-Enter chords with the keypad in **Bars** or type them in **Text**. On a wide screen, the chart updates beside the notation as you type. In **Form**, you can move a whole section along with its cues and repeats.
-
-Choose a font and chord size you can read on stage. Adjust the number of bars per row, section colors, theme and how far the chart scrolls with each tap.
-
-Stagecharts works offline on desktop and mobile. Your songs and setlists stay in your vault. The interface follows Obsidian's language and supports English and Russian. Stagecharts displays charts without playing audio.
+Stagecharts works offline on desktop and mobile. Your songs and setlists stay in your vault. The interface follows Obsidian's language and supports English and Russian.
 
 ## Desktop screenshots
 

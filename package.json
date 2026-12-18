@@ -1,0 +1,10 @@
+{
+  "name": "stagecharts",
+  "version": "0.10.1",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "node obsidian/build.cjs --root",
+    "test": "node --test obsidian/tests/*.test.cjs tests/*.test.js"
+  }
+}

@@ -118,10 +118,15 @@ function showNotice(text,long=false){
   clearTimeout(noticeTimer);n.hidden=false;n.textContent=text;
   noticeTimer=setTimeout(()=>{n.hidden=true},long?5500:2700);
 }
-function close(){if(dialog.open)dialog.close();document.body.append($('#notice'));dialog.replaceChildren()}
+function close(){
+  if(dialog.open)dialog.close();
+  document.body.classList.remove('dialog-open');
+  document.body.append($('#notice'));dialog.replaceChildren();
+}
 function modal(title,...children){
   close(); dialog.append(box('modal-head',el('h2','',title),ib('Закрыть','close',close)),...children);
   dialog.showModal();
+  document.body.classList.add('dialog-open');
 }
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.x||e.clientX>r.right||e.clientY<r.y||e.clientY>r.bottom)close()}});
 dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
