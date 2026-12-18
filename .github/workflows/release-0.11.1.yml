@@ -1,0 +1,46 @@
+name: Publish Stagecharts 0.11.1
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/release-0.11.1.yml]
+
+jobs:
+  publish:
+    if: github.repository == 'strannii-ya/stagecharts' && github.event.before == 'ecc126bb314bef655b8bf835a16e34a05e321b64'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 'ecc126bb314bef655b8bf835a16e34a05e321b64'
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build the tested commit and match all three attested files
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'ecc126bb314bef655b8bf835a16e34a05e321b64'
+          node obsidian/build.cjs --root
+          sha256sum --check - <<'HASHES'
+          0759152405d3f100b94a660501719e5122a5aee0c9aa81ee2556cc6dca2c2d26  main.js
+          0d5e8fc5ac2276e0c57b58d19427b3b6452537ede9d419f81c8c3556f03441d3  manifest.json
+          8e566d710fc5a166071e7535a651636cfdd3115e778d0d2f3341e484df0c80d6  styles.css
+          HASHES
+      - name: Publish the verified files for Obsidian
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create '0.11.1' main.js manifest.json styles.css \
+            --repo 'strannii-ya/stagecharts' --target 'ecc126bb314bef655b8bf835a16e34a05e321b64' --latest \
+            --title 'Stagecharts 0.11.1' --notes-file - <<'NOTES'
+          Full screen now hides the bottom navigation bar by default, even when you open a setlist. The chart fills the space down to the bottom edge.
+
+          Swipe to change songs, tap the counter to open the song list, or tap the upper or lower half of the chart to turn pages.
+
+          To bring back the arrows and next song title, turn on **Key and appearance → Full-screen navigation** and tap **Done**. The bar stays visible in the regular view.
+          NOTES
