@@ -2,31 +2,35 @@
 
 ## Short description
 
-Write chord charts in Markdown, organize setlists, and transpose songs for live shows. Read repeats and alternate endings at a glance or expand them in playing order.
+Write chord charts in Markdown and transpose songs for each setlist. Show repeat signs and alternate endings or read every bar in playing order.
 
 ## Long description
 
-Keep one note per song and one setlist per show. Write a verse once, give it two different endings, then bring it back with a single line such as `[Verse 2] -> [Pre-Chorus] -> [Chorus]`. Change a chord in the first verse and the next verse follows.
+Keep one Markdown note per song and link the songs in the order you'll play them. You can open with the full band and bring the same tune back for an acoustic encore, with both arrangements in one note.
 
-On stage, choose the chart you want to read. Keep repeat signs and numbered endings for a compact overview, or expand the song into playing order so you can read straight down the screen. In full screen, tap to turn pages, swipe to the next song, or jump to a request by title or artist.
+Write out the verse once, including the first and second endings. The next time around, one line takes you all the way to the chorus.
 
-If a singer needs a different key tonight, transpose the chart for that setlist. Slash basses move with the chords. Your Markdown stays in the original key, and the same song can have a different key at the next show.
+`[Verse 2] -> [Pre-Chorus] -> [Chorus]`
 
-- Enter chords with a tap, type the notation beside a live preview, or rearrange whole sections in Form.
-- Mark breaks, stops and changes of feel where the band needs them.
-- Link a full-band arrangement and an acoustic encore from the same note.
-- Adjust chord size, font, bars per row, section colors, theme and page turns.
-- Work offline on desktop and mobile. The interface follows Obsidian's language, with English and Russian available.
+If you change a chord at rehearsal, both verses update. Add a half-time cue at the bridge, mark the break in the last bar and show the band where to cut off.
 
-Stagecharts displays chord charts without playing audio. Songs and setlists stay in your vault as Markdown files.
+Say the singer wants the song up a whole step tonight. Transpose it for this setlist and Em becomes F♯m. The bass line moves with the chords, so D/F♯ becomes E/G♯. Your note stays in the original key.
+
+On stage, keep the repeat signs for a compact chart or choose **Expand** to read straight through, with each ending written out where you play it. In full screen, tap to turn the page and swipe to change songs. If someone calls a tune out of order, find it by title or artist.
+
+Enter chords with the keypad in **Bars** or type them in **Text**. On a wide screen, the chart updates beside the notation as you type. In **Form**, you can move a whole section along with its cues and repeats.
+
+Choose a font and chord size you can read on stage. Adjust the number of bars per row, section colors, theme and how far the chart scrolls with each tap.
+
+Stagecharts works offline on desktop and mobile. Your songs and setlists stay in your vault. The interface follows Obsidian's language and supports English and Russian. Stagecharts displays charts without playing audio.
 
 ## Desktop screenshots
 
-1. [Write a chart and see the result as you type](images/neon-ferry-text.png) — 1200 × 800
-2. [Read both endings and the returning verse in playing order](images/neon-ferry-expanded.png) — 1200 × 800
+1. [See the chart as you type](images/neon-ferry-text.png) (1200 × 800)
+2. [Read straight through both endings and the return to Verse 2](images/neon-ferry-expanded.png) (1200 × 800)
 
 ## Mobile screenshots
 
-1. [Follow the entire song on one screen](images/neon-ferry-stage.png) — 900 × 1600
-2. [Edit the first ending with the chord keypad](images/neon-ferry-bars.png) — 900 × 1600
-3. [Transpose a song and adjust the stage view](images/key-and-appearance.png) — 900 × 1600
+1. [Follow the whole song on one screen](images/neon-ferry-stage.png) (900 × 1600)
+2. [Edit the first ending with the chord keypad](images/neon-ferry-bars.png) (900 × 1600)
+3. [Take the song up a whole step and adjust the stage view](images/key-and-appearance.png) (900 × 1600)

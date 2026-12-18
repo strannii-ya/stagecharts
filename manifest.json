@@ -3,7 +3,7 @@
   "name": "Stagecharts",
   "version": "0.10.0",
   "minAppVersion": "1.6.0",
-  "description": "Write chord charts in Markdown, organize setlists, and transpose songs for live shows. Read repeats and alternate endings at a glance or expand them in playing order.",
-  "author": "Stagecharts",
+  "description": "Write chord charts in Markdown and transpose songs for each setlist. Show repeat signs and alternate endings or read every bar in playing order.",
+  "author": "strannii-ya",
   "isDesktopOnly": false
 }

@@ -1,18 +1,20 @@
 # Stagecharts
 
-Write chord charts in Obsidian and read them on stage. Keep one Markdown note per song, link the songs in set order, and choose a different key for each show. The chords in your notes stay in their original key.
+Stagecharts turns Markdown notes in Obsidian into chord charts for rehearsals and gigs. Keep one note per song and link the songs in the order you'll play them. You can change the key for tonight's set without rewriting a single chord.
 
-A chart can fit on one screen with repeat signs, numbered endings and a single line for **Verse 2 → Pre-Chorus → Chorus**. If you prefer to read straight through, switch to **Expand**. Stagecharts writes out each pass on screen, taking the right ending each time.
+Write out the chords for each section once. When the second verse comes around, a single line can take you through **Verse 2 → Pre-Chorus → Chorus**.
 
-![Neon Ferry in Text mode. The source on the left becomes a color-coded chart with first and second endings, a chain of sections and a break on the right.](docs/images/neon-ferry-text.png)
+![Neon Ferry in Text mode. The notation on the left and the chart on the right show both verse endings, the return to Verse 2 and a break at the end of the bridge.](docs/images/neon-ferry-text.png)
 
-*Neon Ferry* by *The Last Platforms* is a fictional example. The 30 written bars expand to 72 bars in playing order. [Try the example song](docs/examples/Neon-Ferry.md) or [try the sample setlist](#try-the-demo).
+In *Neon Ferry*, a fictional song by The Last Platforms, repeat signs and numbered endings let you fit the whole tune on one screen. That's 30 bars on the chart and 72 to play. Choose **Expand** to read straight through, with the right ending written out each time.
+
+[Open the full chart](docs/examples/Neon-Ferry.md) or [try the sample setlist](#try-the-demo).
 
 [First chart](#write-your-first-chart) · [Editor](#edit-a-chart) · [Syntax](#chart-syntax) · [Stage controls](#read-on-stage) · [Settings](#key-and-appearance) · [Setlists](#setlists) · [Installation](#installation) · [По-русски](obsidian/README.md)
 
 ## Write your first chart
 
-Paste this entire example into a new note in Source mode. Switch to Reading view and select **Open on stage** below the chart.
+Start with this shorter version of *Neon Ferry*. Paste the whole example into a new note in Source mode. Switch to Reading view and select **Open on stage** below the chart.
 
 ````markdown
 ---
@@ -37,9 +39,11 @@ Em | % | Cmaj7 B7 | Em !Cut!
 ```
 ````
 
-The verse ends on **Cmaj7, B7** the first time and **Am7, D** the second. The line with the arrow brings back both sections without duplicating their chords. Change the first verse and the second one follows.
+Play Em and G/D. The first time through, take the Cmaj7 and B7 ending back to Em. The second time, skip those two bars and play Am7 and D into the chorus.
 
-You can also start with an empty note and run **Create or edit chord chart**. The editor adds the `stagecharts` block for you. Keep lyrics, rehearsal notes and recordings elsewhere in the same note.
+The line with the arrow brings back the verse and chorus. If you change a chord in the first verse, you'll see the same change in Verse 2.
+
+To start from scratch, run **Create or edit chord chart** in an empty note. The editor adds the `stagecharts` block for you. You can keep lyrics, rehearsal notes and recordings in the same note, outside the block.
 
 ### Commands
 
@@ -47,16 +51,16 @@ Open the command palette and search for **Stagecharts**. You can assign hotkeys 
 
 | Command | What it opens |
 | --- | --- |
-| Open song or setlist | The current song or the linked songs in the current setlist. The music note in the ribbon does the same thing. |
+| Open song or setlist | The current song or all the songs in the setlist. The musical note icon in the ribbon does the same thing. |
 | Open folder in playing order | The folder's default setlist, or the charts in filename order. |
 | Create setlist from folder | A new, editable list of songs in the current folder. |
 | Create or edit chord chart | The chart under the cursor, an existing chart in the note, or a new chart. |
 
-You can also open a song or setlist from the file menu and start or create a setlist from the folder menu. In Reading view, native chart blocks have **Open on stage** and **Edit** buttons. A recognized setlist with song links has **Open setlist**.
+The file menu lets you open a song or setlist. Use the folder menu to open the songs in order or create a setlist. In Reading view, each `stagecharts` block has **Open on stage** and **Edit** buttons. Look for **Open setlist** above the first song link in a recognized setlist.
 
 ## Edit a chart
 
-Choose **Edit** under a chart or the pencil in stage view. **Bars** and **Text** edit the same draft. **Form** changes the order and structure of the song. Use undo and redo as you work. **Save** writes the draft to the note.
+Choose **Edit** under a chart or tap the pencil in stage view. **Bars** and **Text** share the same draft, so you can switch between them as you work. Use **Form** to rearrange the song. You can undo and redo edits along the way. Tap **Save** to update the note.
 
 | Full screen | Bars | Key and appearance |
 | --- | --- | --- |
@@ -64,28 +68,36 @@ Choose **Edit** under a chart or the pencil in stage view. **Bars** and **Text**
 
 ### Bars
 
-- **Chords** — Tap a bar and type its contents or use the keypad for roots, accidentals, chord qualities, slash basses, `%` and `N.C.`. Enter `C D` for two chords in one bar. Finish incomplete chords such as `D/` before moving on.
-- **Insert** — Tap **+→** to insert a bar after the selection. With nothing selected, **Add bar at end** starts a new row. The dashed outline marks the insertion point. An empty insertion leaves the chart unchanged.
-- **Bar** — Move the contents left or right, duplicate or delete a bar, add an accent, or mark the start of the **1st ending** or **2nd ending**. An attached cue moves with the chords. Barlines, repeat signs, ending brackets and separate cue lines stay in place.
-- **Repeat** — Select the first bar, choose **Repeat**, tap the last bar in the same section and set the total number of passes. Choose **Set repeat**. Select the same range to update or remove a simple repeat. Use **Text** for complex endings or to remove a repeat with endings.
-- **Sections and cues** — Use **+ Section** to name a section and set its pass count. Choose **No chords** for a return. For a chain, choose a name, **→ Next section**, another name, then **No chords**. **+ Cue** adds a separate instruction.
+Tap a bar to enter chords. Type `C D` to fit two chords in one bar, or use the **Chords** keypad to pick a root, an accidental, a chord quality and a bass note. The keypad also has `%` and `N.C.`. If you start a slash chord like `D/`, add the bass note before moving on.
+
+| Task | How to do it |
+| --- | --- |
+| Insert a bar | Tap **+→** to add a bar after the selected one. With nothing selected, **Add bar at end** starts a new row. A dashed outline shows where the bar will go. Leave it empty to keep the chart as it was. |
+| Move, copy or delete a bar | Open **Bar**. When you move the chords left or right, any cue attached to them moves too. Barlines, repeat signs, ending brackets and cues on separate lines stay put. |
+| Mark an accent or ending | Select the bar and open **Bar** to add an accent or mark where the **1st ending** or **2nd ending** begins. |
+| Repeat a passage | Tap the first bar, choose **Repeat**, then tap the last bar in the same section. Choose how many times to play the passage and tap **Set repeat**. Select the same bars to change or remove a simple repeat. Use **Text** for complex endings or to remove a repeat with endings. |
+| Add a section | Tap **+ Section**, name it and choose how many times to play it. To bring back an earlier section, pick its name and choose **No chords**. |
+| Put several sections on one line | Pick the first name, tap **→ Next section** and pick the next name. When the chain is complete, choose **No chords**. |
+| Add a cue on its own line | Tap **+ Cue**. |
 
 ### Text
 
-Type or paste the notation inside the block. The symbol bar inserts barlines, repeat counts, repeat signs, ending numbers, cues, section brackets and arrows. On a wide screen the preview sits beside the source. On a phone, switch to **Bars** to check the layout.
+Type or paste just the music inside the block. The symbol bar has barlines, repeat counts and signs, ending numbers, cues, section brackets and arrows. On a wide screen, the chart updates beside the text as you type. On a phone, switch to **Bars** to check the layout.
 
-**Original key** sets the first chart's `key` property. It tells Stagecharts how to spell transposed chords. Changing this property does not rewrite the chords. Use [Key and appearance](#key-and-appearance) to change the key for a performance.
+Set **Original key** to the key you wrote the chart in. For the first chart, this sets the note's `key` property. Stagecharts uses it to spell transposed chords and leaves the written chords alone. To play in a different key, open [Key and appearance](#key-and-appearance).
 
 ### Form
 
-Tap a section title with a pencil or open **Form** and select a row. You can add the first heading to an untitled chart, rename sections, edit cues, change pass counts, copy sections and delete them.
+To move the bridge or play the last chorus twice, open **Form**. Tap a section name in the list or the pencil next to its title in the chart. You can add a heading to an untitled chart, rename or delete sections, edit cues and set the number of passes.
 
 - Move rows with **↑** and **↓**. The music, cues, repeats and endings travel together.
 - Use the chain icon to join adjacent sections that have no bars of their own. Tap the link between names to split the row. A joined row moves as a unit.
-- Copy a written section to make an independent variation. A copy of a return still points to the original music. Renaming a section updates its references.
-- Review warnings when a move changes the target of a return or the bar represented by `%`. To keep a particular chord there, replace `%` with the chord before moving the section.
+- For a variation, copy the section that contains the chords. You can then change the copy independently. Copying a return still takes you back to the same music. If you rename a section, Stagecharts updates the references to it.
+- Watch for warnings if a move changes which section you return to or which bar `%` repeats. To keep the same chords, replace `%` with all the chords in that bar before you move the section.
 
-Choose **Apply** for a change, **Done** to finish arranging, then **Save**. **Cancel** in the form list restores the order you started with. To edit or delete a cue directly, tap it in the chart. Editing a cue in an expanded repeat changes its source and every pass that uses it.
+Choose **Apply** after an edit, **Done** when you've finished arranging, then **Save**. In the section list, **Cancel** restores the original order.
+
+You can also tap a cue in the chart to edit or delete it. If you edit a cue in an expanded repeat, the change applies to the original and every pass that uses it.
 
 ## Chart syntax
 
@@ -95,22 +107,24 @@ Choose **Apply** for a change, **Done** to finish arranging, then **Save**. **Ca
 | --- | --- |
 | `[Verse]` | Start a named section. Use brackets for custom names, including single letters such as `[A]`. |
 | `[Bridge] Half-time` | Put an instruction under the section heading. |
-| `Em \| Cmaj7 \| G \| D/F#` | Four bars. A slash after the chord gives the bass note. |
+| `Em \| Cmaj7 \| G \| D/F#` | Four bars. In the last bar, play a D chord with F♯ in the bass. |
 | `C D` | Two chords in one bar. Spaces separate chord symbols. |
 | `%` or `𝄎` | Repeat the last bar played. Put the sign in a bar of its own. |
 | `N.C.` | No chord. |
 | `G >` | Mark an accent. |
 | `B7 !Break!` | Attach a highlighted cue to a bar. |
-| `!Cut on beat four!` | Put a highlighted cue on its own line. Plain text works for quieter reminders. |
+| `!Cut on beat four!` | Put a highlighted cue on its own line. Leave off the exclamation marks for a plain text reminder. |
 | `Verse %t` | Force a line to display as text even if it looks like a heading or chord. |
 
-Use uppercase roots **A–G** with `b`, `#`, `♭` or `♯`. Examples include `Bbmaj7`, `F#m7b5`, `Emadd9`, `G7(b9)`, `C6/9`, `Dsus4`, `Bdim`, `Eaug` and `G/B`. Both `B` and `H` mean B natural. Write `Bb` for B flat.
+Write chord roots in capitals, A through G. Use `b` or `♭` for flats and `#` or `♯` for sharps. Both `B` and `H` mean B natural. Write `Bb` for B flat.
 
-Time signatures such as `6/8`, beat slashes, `D.C.`, `D.S.`, `Segno`, `Coda` and `Fine` can appear in the chart. They are visual instructions. To put a jump into the expanded playing order, use a section return.
+You can use chord symbols such as `Bbmaj7`, `F#m7b5`, `Emadd9`, `G7(b9)`, `C6/9`, `Dsus4`, `Bdim`, `Eaug` and `G/B`. In a slash chord, the note after the slash is the bass note.
+
+You can add time signatures such as `6/8`, beat slashes, `D.C.`, `D.S.`, `Segno`, `Coda` and `Fine` as reminders. **Expand** won't follow those jumps. To write out a return in playing order, use the section name.
 
 ### Repeats and alternate endings
 
-A count is the **total number of passes**. Its position determines what repeats.
+The count includes the first pass, so `x2` means play it twice. Where you put the count determines how much to repeat.
 
 ```text
 [Intro] x2
@@ -121,7 +135,9 @@ Am | D x3
 G |: C | D :| Em
 ```
 
-The intro runs twice. The two-bar row **Am, D** runs three times. In the last row, only **C, D** repeats. A pair of repeat signs defaults to two passes, can span several lines within a section, and accepts a count after the closing sign.
+Play the whole intro twice, then the two bars of Am and D three times. In the last row, play G once, go through C and D twice, then land on Em.
+
+Repeat signs can span several lines within a section. Play the passage twice unless there's a count after the closing sign.
 
 For alternate endings, also called *voltas*, put the first ending before the closing repeat sign and the next ending after it.
 
@@ -136,11 +152,11 @@ For alternate endings, also called *voltas*, put the first ending before the clo
 | First | Em | G/D | Cmaj7 | B7 |
 | Second | Em | G/D | Am7 | D |
 
-Several passes can share an ending. In `|: C | 1,2: G :| x3 3: F`, play **C, G** twice, then **C, F**. Start the music that follows the last ending on a fresh line. Give each pass one ending and include a first ending.
+Two or more passes can share an ending. In `|: C | 1,2: G :| x3 3: F`, play C to G twice, then C to F. Include a first ending and give each pass exactly one ending. Start the music after the last ending on a new line.
 
 ### Section returns and chains
 
-Write out a section once. A later heading with no bars of its own refers back to the music. A numbered return such as `[Verse 2]` uses `[Verse]` if there is no earlier definition of `[Verse 2]`.
+To bring back a section, type its heading again and leave the chords out. For `[Verse 2]`, Stagecharts looks for an earlier section with that exact name. If it can't find one, it uses the chords from `[Verse]`.
 
 ```text
 [Verse]
@@ -160,12 +176,12 @@ G | D/F# | Em | C D
 Em | % | Em !Cut!
 ```
 
-The three returns share one row in the compact chart. Either `->` or `→` joins the headings. Start a new section before adding fresh chords, or the last heading will take those chords as its own.
+The compact chart shows Verse 2, Pre-Chorus and Chorus on one line. Join their headings with `->` or `→`. Start a new section before writing any new chords. Otherwise, they'll belong to the last heading in the chain.
 
 | Return | What to play |
 | --- | --- |
-| `[Chorus]` | Inherit the original pass count, twice in this example. |
-| `[Chorus] x1` | Play it once. An explicit count overrides the inherited count. |
+| `[Chorus]` | Keep the original count. In this example, play the chorus twice. |
+| `[Chorus] x1` | Play the chorus just once this time. A new count overrides the original one. |
 | `[Verse] 2-4` | Play bars 2 through 4, counting from 1 in performed order. |
 | `[Verse] -2` | Skip the first two bars. `[Verse] 3-` has the same effect. |
 | `[Tag] x1 as Chorus, 1-2, softer` | Use the first two bars of the chorus once, label them Tag and show the cue *softer*. |
@@ -174,47 +190,53 @@ Use an earlier section name after `as`. Separate a range or cue from that name w
 
 ## Read on stage
 
-Select **Open on stage** or open a setlist. The footer shows your position and the next song. Tap the **Full screen** icon in the bottom-right corner. The editing controls disappear and the song, artist and position stay visible. Tap the same icon or press Esc to bring the controls back.
+Select **Open on stage** or open a setlist. At the bottom you'll see where you are in the set and which song comes next. Tap **Full screen** in the bottom right to hide the editing controls. The song title, artist and position in the set stay visible. Tap the same icon or press Esc to bring the controls back.
 
 | Action | Control |
 | --- | --- |
-| Turn the page | In full screen, tap or click the lower half to move down or the upper half to move up. Hold to stop a turn. At the end of the chart, another tap keeps you on the same song. |
+| Turn the page | In full screen, tap or click the lower half to move down or the upper half to move up. Press and hold to stop a page turn. Tapping at the bottom of the last page keeps you on the same song. |
 | Change songs | Swipe left for the next song or right for the previous one. Use the arrow buttons when visible, or press the left and right arrow keys. |
 | Jump to a song | Tap **Setlist** or the counter. Search by song, artist, filename, alias, arrangement or position. Press Enter for the first match. |
-| Change arrangement | Exit full screen and tap the arrangement name above the chart. This choice is temporary. Pin a version in the setlist with a heading link. |
+| Change arrangement | Exit full screen and tap the arrangement name above the chart. This choice is temporary. To use that version every time, link to its heading in the setlist. |
 | Return to the note | Leave full screen and choose **×**. Obsidian opens the current song, even if you started in another note. |
 
-In **Key and appearance → Repeats**, choose **Repeat signs** for the compact chart or **Expand** to read every bar in order. The choice persists across songs and sessions. In the expanded view below, the two rows of each verse have different endings and the chain becomes three complete sections.
+Under **Key and appearance → Repeats**, choose **Repeat signs** to keep the chart compact or **Expand** to read every bar in order. Stagecharts remembers your choice across songs and sessions.
+
+In the chart below, the first line of the verse ends on Cmaj7 and B7. The second ends on Am7 and D. When you reach Verse 2, the pre-chorus and chorus follow in full.
 
 ![Expanded stage view of Neon Ferry with two intro passes, both verse endings and the return to Verse 2](docs/images/neon-ferry-expanded.png)
 
-Stagecharts is a chart reader. It does not play audio or advance to the next song automatically. It requests a screen wake lock where available. Check auto-lock on your device before a show.
+Stagecharts doesn't play audio or move to the next song automatically. It tries to keep the screen awake on supported devices. Check your auto-lock settings before the gig.
 
 ## Key and appearance
 
-Open the gear in stage view. The chart and sample update as you change the settings. Choose **Done** to return to the music.
+Tap the gear in stage view. The chart and the sample update as you adjust the settings. Choose **Done** to return to the music.
 
-**Transpose for this show.** Use **−** and **+** to move up to 12 semitones in either direction. Raising *Neon Ferry* by two semitones turns Em into F♯m and D/F♯ into E/G♯. The editor still shows Em and D/F♯. If the key is unknown, the controls show the relative shift. **Reset** returns to the written key.
+To take *Neon Ferry* up a whole step, tap **+** twice. Em becomes F♯m. The bass note moves up a whole step too, so D/F♯ becomes E/G♯. Open the editor and you'll still see Em and D/F♯.
 
-Each setlist remembers its own shift for each song and arrangement. Two appearances of the same arrangement in one set share a shift. Opening a song outside a setlist and using folder order share a separate shift. Give arrangements unique headings so the plugin can remember them. After moving or renaming files or headings, check the saved keys.
+Each tap on **−** or **+** moves the chart by a semitone, up to 12 in either direction. If the chart has no key, you'll see how many semitones you've moved. **Reset** takes you back to the written key.
+
+You can play the same song in different keys at different gigs. Stagecharts saves each arrangement's transposition per setlist. If the same arrangement appears twice in one set, both entries share the same key change.
+
+Outside a setlist, a song has a separate transposition that applies whether you open it on its own or in folder order. Give each arrangement a unique heading. Check the saved keys after moving or renaming files or headings.
 
 | Setting | Options |
 | --- | --- |
 | Text size, Section title size, Chord size | Set cues and section titles independently from 10 to 36 px, and chords from 16 to 44 px. |
-| Row spacing, Line transparency | Choose 0–20 px between rows. The horizontal separators range from fully visible at 0% transparency to hidden at 100%. |
+| Row spacing, Line transparency | Leave 0 to 20 px between rows. Set transparency to 0% for solid lines or 100% to hide them. |
 | Chord font | System, Avenir Next, Georgia, Menlo or DIN Condensed. The device substitutes a local font if needed. |
-| Chord alignment, Bars per row | Center or left-align chords. Choose 2, 3, 4, 6 or 8 bars per row. Dense bars shrink or wrap their chords. For larger symbols, try fewer bars per row. |
+| Chord alignment, Bars per row | Center or left-align chords. Choose 2, 3, 4, 6 or 8 bars per row. If the chords shrink or wrap in a crowded bar, try fewer bars per row. |
 | Color sections, Section colors | Turn coloring off for a monochrome chart. Otherwise, assign one of eight colors or **No color** to each recognized section type across songs. You can restore a type's default color. |
 | Theme | Auto follows Obsidian. Light and Dark work independently of the app theme. |
-| Page turn distance | Move 50–100% of the reading area per tap. The default 80% keeps some of the previous page in view. |
+| Page turn distance | Each tap scrolls by 50% to 100% of the reading area. The default of 80% leaves the bottom of the previous page in view so you can keep your place. |
 
-Numbered verses share a color. Stagecharts also recognizes intros, pre-choruses, choruses, bridges, interludes, solos, breaks, outros and lettered sections A–D. Custom headings it does not recognize stay neutral.
+Numbered verses share a color. Stagecharts also recognizes intros, pre-choruses, choruses, bridges, interludes, solos, breaks, outros and sections labeled A through D. Unrecognized headings stay neutral.
 
 **Restore default layout** resets sizes, font, spacing, lines, coloring and bar layout. It keeps your palette, theme, repeat view, page turn distance and transpositions. **Open note** takes you to the source file.
 
 ## Setlists
 
-A setlist is a Markdown note with one song link per line. A song can appear more than once, in different arrangements and under different names. The setlist stores the running order. The song notes hold the music.
+A setlist is a Markdown note with one song link per line, in playing order. You can link to the same song more than once and choose a different arrangement or title each time.
 
 ### File names and default order
 
@@ -224,13 +246,15 @@ A setlist is a Markdown note with one song link per line. A song can appear more
 | A default order for a folder | `Setlist.md`, `Playlist.md`, `Сет-лист.md` or `Плейлист.md` | Keep exactly one such note in the folder. The property is optional. Case, spaces, underscores and hyphens are ignored. |
 | A list recognized by name | For example, `Friday Setlist.md` or `Tour Tracklist.md` | Names containing Setlist, Playlist or Tracklist and their Russian equivalents work without a property. A dated name or a Tracklist is never the folder default. |
 
-A leading `!` is fine. It does not give a set priority. For a custom name, put the property in **Properties** or between the two `---` lines at the very top of the file. A line in the body or a code block will not set the property. Keep chart blocks in separate song notes.
+You can start a filename with `!` without changing which set opens by default. For a custom name, add `stagecharts: setlist` between the two `---` lines at the very top of the file, or set it in Obsidian's **Properties**. Stagecharts ignores that line in the note body or a code block. Keep the chords in the song notes.
 
-When you open a folder, the default set starts at its first song. Opening a chart that belongs to the default set takes you to its first matching position. If the folder has no single default, folder mode sorts filenames numerically, so `2` comes before `10`. It skips subfolders and notes without playable charts. If the current song is missing from the default list, swiping follows folder order.
+Open a folder to start at the top of its default setlist. Open a song in that setlist to start at the first matching entry.
+
+If there's no single default, Stagecharts follows filename order, with `2` before `10`. It skips subfolders and notes without a usable chart. Swiping also follows folder order when the current song is missing from the default setlist.
 
 ### Write a setlist by hand
 
-This is [Harbor-Set.md](docs/examples/Harbor-Set.md). It opens with the full band and brings back the same song as an acoustic encore.
+In [Harbor-Set.md](docs/examples/Harbor-Set.md), the band opens with *Breakwater* and brings it back for an acoustic encore.
 
 ```markdown
 ---
@@ -242,22 +266,22 @@ stagecharts: setlist
 3. [[Breakwater#Acoustic|Acoustic encore]]
 ```
 
-- The order of the lines determines the playing order. Numbers and bullets are optional. Both wiki links and local Markdown links work.
+- Stagecharts follows the links from top to bottom. Use wiki links or local Markdown links, with or without numbers or bullets.
 - Add a folder path if two files share a name, for example `[[Live/Neon-Ferry]]`. A heading after `#` selects an arrangement. An alias after `|` changes the title for this appearance only.
-- Start a line with prose to keep a reference out of a marked setlist, for example `Sound check at [[The Pier]]`.
-- Missing songs and ambiguous headings keep their positions and show warnings. Fix the links before the show.
+- To include a reminder in a marked setlist, put some text before the link. For example, `Sound check at [[The Pier]]` won't add *The Pier* to the running order.
+- If a song is missing or a heading matches more than one arrangement, Stagecharts keeps the slot and shows a warning. Fix the link before the gig.
 
 ### Build and switch sets
 
-Run **Create setlist from folder**, name the show and drag songs by their handles or move them with the arrows. **Add song** searches the vault. Removing an entry leaves its note intact. **Save** creates the note with its setlist property.
+Run **Create setlist from folder** and name the show. Drag songs by their handles or use the arrows to change the order. **Add song** searches the vault. Removing a song from the set leaves its note intact. **Save** creates a note with the setlist property.
 
-In stage view, tap **Setlist** or the counter, then **Edit setlist**. Leave full screen first. For lists with headings, nested notes or several links on a line, use **Open setlist note** and edit the Markdown directly to preserve the layout.
+To edit a set, leave full screen, tap **Setlist** or the song counter and choose **Edit setlist**. If your list has headings, nested notes or several links on one line, choose **Open setlist note** and edit the Markdown directly to keep your layout.
 
-Use the picker above the song search to switch to another set in the same folder or to **All songs in folder**. Stagecharts looks for the same arrangement, then the same song. If neither is present, it starts at the top. An unchanged arrangement keeps your scroll position. Switching sets leaves the files untouched.
+Use the menu above the search box to switch to another set in the same folder or to **All songs in folder**. Stagecharts looks for the same arrangement first and keeps your place if the music hasn't changed. Otherwise it looks for another version of the same song. If the song isn't in the new set, you start at the top. Switching sets leaves your files untouched.
 
 ### Multiple arrangements in one note
 
-Put a unique Markdown heading directly above each chart. Leave only blank lines between the heading and the opening fence. Put a different key **inside** the second block so a link such as `[[Breakwater#Acoustic]]` can still find the heading.
+Give each arrangement a unique Markdown heading. Leave only blank lines between the heading and the chart. In this example, the full band plays *Breakwater* in G and the acoustic version is in D. Put `Key: D %t` inside the second block so `[[Breakwater#Acoustic]]` still points to the right chart.
 
 ````markdown
 ---
@@ -282,7 +306,7 @@ Bm7 | G | D | A
 ```
 ````
 
-The first chart uses the note's `key`. A later chart can declare its own key as shown above. A link without a heading normally opens the first nonempty, closed chart. If two headings match, make them unique before linking or saving separate transpositions.
+The first chart uses the note's `key`. Later charts can each have their own key. A link without a heading normally opens the first chart that contains music and has a closing fence. If two headings match, rename one before linking to it or saving separate transpositions.
 
 ## Try the demo
 
@@ -290,13 +314,15 @@ Copy these three files into the same folder in your vault. Keep their filenames 
 
 1. [Neon-Ferry.md](docs/examples/Neon-Ferry.md) includes a repeat with two endings, a chain, a half-time bridge, a break and a final cut.
 2. [Breakwater.md](docs/examples/Breakwater.md) contains full-band and acoustic arrangements in different keys.
-3. [Harbor-Set.md](docs/examples/Harbor-Set.md) links the two notes in three positions.
+3. [Harbor-Set.md](docs/examples/Harbor-Set.md) puts *Neon Ferry* between the two versions of *Breakwater*.
 
-Open **Harbor-Set** in Reading view and choose **Open setlist**. Go to song 2, turn on **Expand**, then raise the key two semitones. Return to the note to see the original Em chart. To use the demo order automatically when opening the folder, rename the setlist to `Setlist.md` in a folder with no other default.
+Open **Harbor-Set** in Reading view and choose **Open setlist**. Go to *Neon Ferry*, the second song. Turn on **Expand** and tap **+** twice. You'll see the chart in F♯ minor on stage and the original E minor chart when you return to the note.
+
+To make this the folder's default order, rename the setlist to `Setlist.md`. Make sure the folder has no other default.
 
 ## Installation
 
-Stagecharts requires Obsidian 1.6.0 or later on desktop or mobile. It follows Obsidian's language when loaded. Russian selects the Russian interface, and all other languages use English. The plugin is listed as **Stagecharts** in either case. Song names, cues and section headings stay as written.
+Stagecharts requires Obsidian 1.6.0 or later on desktop or mobile. When the plugin loads, it uses Russian if Obsidian is set to Russian and English otherwise. In either language, look for **Stagecharts** in the plugin list. Song names, cues and section headings stay as you wrote them.
 
 1. Put `main.js`, `manifest.json` and `styles.css` together in `.obsidian/plugins/stagecharts/` inside the vault. If you have an update ZIP, it already contains the `stagecharts` folder.
 2. Restart Obsidian, open **Settings → Community plugins** and enable **Stagecharts**.
@@ -304,15 +330,17 @@ Stagecharts requires Obsidian 1.6.0 or later on desktop or mobile. It follows Ob
 
 ### Existing notes
 
-Stagecharts reads `chord`, `chords`, `chordsheet` and `chordsheets` blocks and leaves their Reading view rendering to other plugins. Change a compatible block's language to `stagecharts` for the built-in preview. Familiar standalone labels such as `Verse:` and `INTRO` also work. Brackets make custom headings unambiguous.
+Stagecharts can read `chord`, `chords`, `chordsheet` and `chordsheets` blocks. Other plugins still control how those blocks look in Reading view. To use the built-in preview, change the block's language to `stagecharts`. Labels like `Verse:` and `INTRO` work on their own lines. Use brackets around custom headings.
 
-The optional note properties are `title`, `artist` and `key` (for example `key: "F#m"`). Stagecharts also reads `stagecharts-key`. With no title, it uses the filename and omits a leading track number. You can use `Artist — Song.md` to supply both names. The first chord does not determine the key.
+You can set `title`, `artist` and `key` in the note's properties. If you leave out the title, Stagecharts uses the filename and drops a leading track number. A filename like `Artist - Song.md` supplies both names.
+
+Set the key explicitly, for example `key: "F#m"`. Stagecharts also reads `stagecharts-key`. It won't guess the key from the opening chord.
 
 ### Offline use and troubleshooting
 
 - Download your notes to the device before going offline. Stagecharts reads the set when you open it. Reopen it after syncing edits from another device.
-- Check warnings about unrecognized chords before transposing. Close any unfinished Markdown fence. Very large notes have a 2 MiB limit, and repeat expansion has a safety limit of 4,096 items.
-- If the note changes while you edit, Stagecharts stops the save. Copy your draft from **Text**, reopen the note and reconcile the changes. Edit complex YAML properties in Obsidian itself.
+- Check any warnings about unrecognized chords before you transpose. Make sure each chart has a closing fence. Stagecharts limits notes to 2 MiB and repeat expansion to 4,096 items.
+- If the note changes while you're editing it, Stagecharts stops you from overwriting those changes. Copy your draft from **Text**, reopen the note and merge the edits. Use Obsidian itself to edit complex YAML properties.
 
 ### Local data
 
@@ -320,7 +348,7 @@ Stagecharts works offline and sends no song data to a server. It reads linked no
 
 ### Build from source
 
-Use Node.js 20 or later. No dependency installation is required.
+Use Node.js 20 or later. You don't need to install any dependencies.
 
 ```sh
 node obsidian/build.cjs
