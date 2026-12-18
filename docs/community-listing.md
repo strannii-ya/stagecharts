@@ -2,21 +2,11 @@
 
 ## Short description
 
-Write chord charts in Markdown and transpose songs for each setlist. Show repeat signs and alternate endings or read every bar in playing order.
+Write chord charts in Markdown, build setlists and use stage mode for easy reading.
 
 ## Long description
 
-Keep one Markdown note per song, then link the songs in the order you'll play them. If the singer calls for a key change at soundcheck, take the song up a whole step for tonight's set. Em becomes F♯m and D/F♯ becomes E/G♯. Your original chart stays in Em.
-
-Write the verse once and use one line to bring it back.
-
-[Verse 2] -> [Pre-Chorus] -> [Chorus]
-
-Change a chord at rehearsal and both verses update. Enter chords with the keypad in Bars, type them in Text or move whole sections in Form. Add cues for the break, the half-time bridge and the final cutoff.
-
-On stage, keep repeat signs and numbered endings to fit more music on screen. Choose Expand to read every bar in playing order. Tap to turn the page and swipe to change songs. If someone calls a tune out of order, find it by title or artist.
-
-Stagecharts works offline on desktop and mobile. Your songs and setlists stay in your vault. The interface follows Obsidian's language and supports English and Russian.
+Turn pages in long charts with a tap. In full screen, tap the lower half to move forward or the upper half to go back. Swipe to change songs. Type chords or use the keypad. Show repeat signs and alternate endings, or expand the chart to read every bar in playing order. Transpose songs for each setlist without changing the original charts. Works offline on desktop and mobile.
 
 ## Desktop screenshots
 

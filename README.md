@@ -1,14 +1,18 @@
 # Stagecharts
 
-Stagecharts turns Markdown notes in Obsidian into chord charts for rehearsals and gigs. Keep one note per song and link the songs in the order you'll play them. You can change the key for tonight's set without rewriting a single chord.
+Write chord charts and build setlists in Obsidian. Both are Markdown notes you can use offline on desktop and mobile.
 
-Write out the chords for each section once. When the second verse comes around, a single line can take you through **Verse 2 → Pre-Chorus → Chorus**.
+**Turn pages in long charts with a tap.** In full screen, tap the lower half to go forward or the upper half to go back. Swipe left or right to change songs.
 
 ![Neon Ferry in Text mode. The notation on the left and the chart on the right show both verse endings, the return to Verse 2 and a break at the end of the bridge.](docs/images/neon-ferry-text.png)
 
-In *Neon Ferry*, a fictional song by The Last Platforms, repeat signs and numbered endings let you fit the whole tune on one screen. That's 30 bars on the chart and 72 to play. Choose **Expand** to read straight through, with the right ending written out each time.
+- **Enter chords** with the keypad or type them in Markdown.
+- **Reuse sections** and add cues for breaks and endings.
+- **Follow repeats** with numbered endings or choose **Expand** to read every bar in playing order.
+- **Transpose songs** for each setlist without changing the original charts.
+- **Adjust the view** with larger chords, section colors and fewer bars per row.
 
-[Open the full chart](docs/examples/Neon-Ferry.md) or [try the sample setlist](#try-the-demo).
+[Open the full Neon Ferry chart](docs/examples/Neon-Ferry.md) or [try the sample setlist](#try-the-demo).
 
 [First chart](#write-your-first-chart) · [Editor](#edit-a-chart) · [Syntax](#chart-syntax) · [Stage controls](#read-on-stage) · [Settings](#key-and-appearance) · [Setlists](#setlists) · [Installation](#installation) · [По-русски](obsidian/README.md)
 
@@ -192,6 +196,8 @@ Use an earlier section name after `as`. Separate a range or cue from that name w
 
 Select **Open on stage** or open a setlist. At the bottom you'll see where you are in the set and which song comes next. Tap **Full screen** in the bottom right to hide the editing controls. The song title, artist and position in the set stay visible. Tap the same icon or press Esc to bring the controls back.
 
+By default, each tap scrolls by 80% of the screen height. Part of the previous page stays in view so you can keep your place. Adjust **Page turn distance** in [Key and appearance](#key-and-appearance).
+
 | Action | Control |
 | --- | --- |
 | Turn the page | In full screen, tap or click the lower half to move down or the upper half to move up. Press and hold to stop a page turn. Tapping at the bottom of the last page keeps you on the same song. |
@@ -228,7 +234,7 @@ Outside a setlist, a song has a separate transposition that applies whether you 
 | Chord alignment, Bars per row | Center or left-align chords. Choose 2, 3, 4, 6 or 8 bars per row. If the chords shrink or wrap in a crowded bar, try fewer bars per row. |
 | Color sections, Section colors | Turn coloring off for a monochrome chart. Otherwise, assign one of eight colors or **No color** to each recognized section type across songs. You can restore a type's default color. |
 | Theme | Auto follows Obsidian. Light and Dark work independently of the app theme. |
-| Page turn distance | Each tap scrolls by 50% to 100% of the reading area. The default of 80% leaves the bottom of the previous page in view so you can keep your place. |
+| Page turn distance | Choose how far each tap scrolls, from 50% to 100% of the reading area. |
 
 Numbered verses share a color. Stagecharts also recognizes intros, pre-choruses, choruses, bridges, interludes, solos, breaks, outros and sections labeled A through D. Unrecognized headings stay neutral.
 
@@ -324,7 +330,11 @@ To make this the folder's default order, rename the setlist to `Setlist.md`. Mak
 
 ## Installation
 
-Stagecharts requires Obsidian 1.6.0 or later on desktop or mobile. When the plugin loads, it uses Russian if Obsidian is set to Russian and English otherwise. In either language, look for **Stagecharts** in the plugin list. Song names, cues and section headings stay as you wrote them.
+In Obsidian 1.6.0 or later, open **Settings → Community plugins → Browse**, search for **Stagecharts**, then select **Install** and **Enable**. You can also open the [Stagecharts listing](https://community.obsidian.md/plugins/stagecharts) and choose **Add to Obsidian**.
+
+Stagecharts uses Russian if Obsidian is set to Russian and English otherwise. Song names, cues and section headings stay as you wrote them.
+
+### Manual installation
 
 1. Download `main.js`, `manifest.json` and `styles.css` from the [latest GitHub release](https://github.com/strannii-ya/stagecharts/releases/latest).
 2. Put all three files in `.obsidian/plugins/stagecharts/` inside your vault. If you have the update ZIP, it already contains the `stagecharts` folder.
