@@ -86,6 +86,7 @@
   align-items:stretch;
 }
 .sc-row+.sc-row { margin-top:var(--sc-row-gap,5px) }
+.sc-row>.sc-bar:first-child { grid-column-start:var(--sc-col,auto) }
 .sc-row>.sc-bar {
   position:relative;
   display:flex;

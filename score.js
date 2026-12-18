@@ -680,6 +680,13 @@
         if(!seen.has(1)) sec.endingConflict=true;
         g.minPasses=minPasses;
       }
+      // Match within a single repeat. Count bars, not chords, meter changes or cues.
+      if(endings.length===2 && endings[0].length && endings[0].length===endings[1].length
+          && endings[0][0].volta==='1' && endings[1][0].volta==='2'
+          && g.alts.every(a=>a.items.every(item=>!item.main))){
+        endings[0][0].pairedLength=endings[0].length;
+        endings[1][0].underFirst=true;
+      }
       const first=body[0]||endings[0]?.[0],last=endings[0]?.at(-1)||body.at(-1);
       if (g.times>1 && first && last && !(main && !endings.length && (first.begin||last.finish))) {
         if (!first.begin) first.begin=true;
@@ -824,10 +831,10 @@
     score.className='sc-score'+(onBar?' sc-edit':'');
     score.style.setProperty('--sc-fs',Math.max(12,Math.min(96,Number(fontSize)||24))+'px');
     for (const warning of parsed.warnings) note(score,'!'+warning);
-    const renderRow=(block,items) => {
+    const renderRow=(block,items,offset) => {
       if (!items.length) return;
       const row=node(block,'div','row');
-      // Short lines occupy the first columns. The empty tracks need no dummy bars.
+      // Keep every column the same width, with no dummy bars in the editor.
       row.style.setProperty('--sc-n',cols);
       const top=!expanded && items.some(b=>b.volta || b.count);
       items.forEach((b,i)=>{
@@ -836,6 +843,7 @@
         // A bar with a cue has two sibling controls, never nested buttons.
         const separate=onBar && opts.onCue && b.cue;
         const el=node(row,onBar && !separate && !placeholder?'button':'div','bar');
+        if(!i && offset) el.style.setProperty('--sc-col',offset+1);
         const text=shifted(b.text,steps,spell);
         if (selected) el.classList.add('sc-selected');
         if (top) {
@@ -899,23 +907,32 @@
         if(sec.prefix) note(block,sec.prefix.replace(/[\s,·]+$/,''));
         note(block,sec.editableCue,opts.onCue,sec.cueIndex);
       }
-      let row=[];
-      const flush=()=>{renderRow(block,row);row=[];};
+      let row=[],offset=0,firstEndingColumn=0;
+      const flush=()=>{renderRow(block,row,offset);row=[];offset=0;};
       for (let ix=0;ix<sec.items.length;ix++) {
         const item=sec.items[ix];
         if (item.type==='note') {
           const label=item.kind==='line'?shiftedCaption(item.text,steps):item.text;
           flush();note(block,label,opts.onCue,item.cueIndex);continue;
         }
+        if(!expanded && item.underFirst){
+          flush();
+          offset=firstEndingColumn;
+        }
         const last=row.at(-1);
-        // Keep short adjacent endings side by side only when both fit in full.
+        // Other short adjacent endings can still share a line.
         let pair=!expanded && item.volta && last?.volta && item.volta!==last.volta;
         if (pair) {
           let n=1;
           while (n<=cols && sec.items[ix+n]?.line===item.line && sec.items[ix+n].volta===item.volta) n++;
-          pair=row.length+n<=cols;
+          pair=offset+row.length+n<=cols;
         }
-        if (row.length===cols || (!expanded && last && item.line!==last.line && !pair)) flush();
+        if (offset+row.length===cols || (!expanded && last && item.line!==last.line && !pair)) flush();
+        if(!expanded && item.pairedLength){
+          // Keep the first ending together if it would straddle a line break.
+          if(row.length && offset+row.length+item.pairedLength>cols) flush();
+          firstEndingColumn=offset+row.length;
+        }
         row.push(item);
       }
       flush();

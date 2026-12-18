@@ -156,6 +156,8 @@ For alternate endings, also called *voltas*, put the first ending before the clo
 | First | Em | G/D | Cmaj7 | B7 |
 | Second | Em | G/D | Am7 | D |
 
+If the first and second endings have the same number of bars, Stagecharts lines them up vertically. In this example, Am7 sits below Cmaj7 and D below B7.
+
 Two or more passes can share an ending. In `|: C | 1,2: G :| x3 3: F`, play C to G twice, then C to F. Include a first ending and give each pass exactly one ending. Start the music after the last ending on a new line.
 
 ### Section returns and chains
