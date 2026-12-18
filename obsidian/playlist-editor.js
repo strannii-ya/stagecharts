@@ -1,6 +1,7 @@
 'use strict';
 const {setIcon}=require('obsidian');
 const {control,element}=require('./palette');
+const {t}=require('./i18n');
 
 // Keep the handle under the pointer, including when scrolling past the edge
 // of the list. Only the drop mutates the draft, so cancellation needs no undo.
@@ -53,34 +54,37 @@ function mountPlaylistEditor(panel,{items,choices,onSave,onCancel,onPick,name,fo
   // The same chart can occur more than once, with distinct captions or arrangements.
   const draft=items.slice();
   const top=element(panel,'div','panel-top');
-  const cancel=control(top,'plain','Отмена',()=>{if(!dismiss()) onCancel();});
+  const cancelLabel=t('Отмена','Cancel');
+  const cancel=control(top,'plain',cancelLabel,()=>{if(!dismiss()) onCancel();});
   setIcon(cancel,'x');
   const creating=typeof name==='string';
-  const title=creating?'Новый сет-лист':'Править сет-лист';
+  const title=creating?t('Новый сет-лист','New setlist'):t('Править сет-лист','Edit setlist');
   const heading=element(top,'strong','panel-h',title);
-  const save=control(top,'done','Сохранить',()=>{
+  const saveLabel=t('Сохранить','Save');
+  const save=control(top,'done',saveLabel,()=>{
     if(!save.disabled) run(()=>onSave(draft.slice(),filename?.value));
   });
-  save.textContent='Сохранить';
+  save.textContent=saveLabel;
   function validate(){save.disabled=!draft.length || (creating && !filename.value.trim());}
   let file,filename;
   if(creating){
     file=element(panel,'div','playlist-file');
-    if(folder) element(file,'span','hint','Папка · '+folder);
+    if(folder) element(file,'span','hint',t('Папка','Folder')+' · '+folder);
     filename=element(file,'input','filter');
     filename.type='text';filename.value=name;filename.autocomplete='off';
-    filename.placeholder='Название сет-листа';
+    filename.placeholder=t('Название сет-листа','Setlist name');
     filename.setAttribute('aria-label',filename.placeholder);
     filename.oninput=()=>{alert.textContent='';validate();};
   }
   const alert=element(panel,'div','warning');
   alert.setAttribute('role','alert');
   const search=element(panel,'input','filter');
-  search.type='search';search.placeholder='Песня, исполнитель или путь';
-  search.setAttribute('aria-label','Поиск песни');
+  search.type='search';search.placeholder=t('Песня, исполнитель или путь','Song, artist, or file path');
+  search.setAttribute('aria-label',t('Поиск песни','Search songs'));
   const list=element(panel,'div','entries');
-  const add=control(panel,'source','Добавить песню',()=>{if(!drag && !busy) picker(true);});
-  setIcon(add,'plus');element(add,'span','label','Добавить песню');
+  const addLabel=t('Добавить песню','Add song');
+  const add=control(panel,'source',addLabel,()=>{if(!drag && !busy) picker(true);});
+  setIcon(add,'plus');element(add,'span','label',addLabel);
   const fields=[...panel.children];
   const shade=element(panel,'div','shade');
   shade.hidden=true;
@@ -88,12 +92,15 @@ function mountPlaylistEditor(panel,{items,choices,onSave,onCancel,onPick,name,fo
   dialog.classList.add('stc-playlist-confirm');
   dialog.setAttribute('role','alertdialog');
   dialog.setAttribute('aria-modal','true');
-  dialog.setAttribute('aria-label','Закрыть без сохранения?');
-  element(dialog,'strong','panel-h','Закрыть без сохранения?');
-  element(dialog,'p','hint','Изменения в сет-листе будут потеряны.');
-  const stay=control(dialog,'primary','Продолжить правку',resume);
-  stay.textContent='Продолжить правку';
-  control(dialog,'discard','Не сохранять',onCancel).textContent='Не сохранять';
+  const question=t('Закрыть без сохранения?','Discard changes?');
+  dialog.setAttribute('aria-label',question);
+  element(dialog,'strong','panel-h',question);
+  element(dialog,'p','hint',t('Изменения в сет-листе будут потеряны.','You’ll lose your changes to this setlist.'));
+  const stayLabel=t('Продолжить правку','Keep editing');
+  const stay=control(dialog,'primary',stayLabel,resume);
+  stay.textContent=stayLabel;
+  const discardLabel=t('Не сохранять','Discard');
+  control(dialog,'discard',discardLabel,onCancel).textContent=discardLabel;
   shade.onclick=e=>{if(e.target===shade) resume();};
   let busy=false,drag,scroll=0,previousFocus;
   function resume(){
@@ -140,7 +147,7 @@ function mountPlaylistEditor(panel,{items,choices,onSave,onCancel,onPick,name,fo
     list.replaceChildren();
     alert.textContent='';
     validate();
-    if(!draft.length) element(list,'div','hint','Добавьте хотя бы одну песню.');
+    if(!draft.length) element(list,'div','hint',t('Добавьте хотя бы одну песню.','Add at least one song.'));
     draft.forEach(({title},i)=>{
       const row=element(list,'div','playlist-row');
       const handle=element(row,'span','playlist-grip');
@@ -156,11 +163,12 @@ function mountPlaylistEditor(panel,{items,choices,onSave,onCancel,onPick,name,fo
       const label=' · '+(i+1)+' · '+title;
       for(const step of [-1,1]){
         const direction=step<0?'up':'down';
-        const b=control(row,'playlist-'+direction,'Переместить '+(step<0?'вверх':'вниз')+label,()=>move(i,i+step));
+        const actionLabel=step<0?t('Переместить вверх','Move up'):t('Переместить вниз','Move down');
+        const b=control(row,'playlist-'+direction,actionLabel+label,()=>move(i,i+step));
         b.disabled=!draft[i+step];
         setIcon(b,'arrow-'+direction);
       }
-      const remove=control(row,'playlist-remove','Убрать из сет-листа'+label,()=>{
+      const remove=control(row,'playlist-remove',t('Убрать из сет-листа','Remove from setlist')+label,()=>{
         if(drag || busy) return;
         draft.splice(i,1);draw(Math.min(i,draft.length-1),'remove');
       });
@@ -179,8 +187,8 @@ function mountPlaylistEditor(panel,{items,choices,onSave,onCancel,onPick,name,fo
     search.hidden=!active;
     if(file) file.hidden=active;
     add.hidden=save.hidden=active;
-    heading.textContent=active?'Добавить песню':title;
-    cancel.setAttribute('aria-label',active?'Назад к сет-листу':'Отмена');
+    heading.textContent=active?addLabel:title;
+    cancel.setAttribute('aria-label',active?t('Назад к сет-листу','Back to setlist'):cancelLabel);
     setIcon(cancel,active?'chevron-left':'x');
     if(active){
       scroll=list.scrollTop;search.value='';search.oninput();search.focus();
@@ -194,10 +202,10 @@ function mountPlaylistEditor(panel,{items,choices,onSave,onCancel,onPick,name,fo
     alert.textContent='';
     const query=normalize(search.value.trim());
     const results=choices.filter(c=>normalize([c.title,c.artist,c.path].join(' ')).includes(query));
-    if(!results.length) element(list,'div','hint','Совпадений нет');
+    if(!results.length) element(list,'div','hint',t('Совпадений нет','No matches'));
     function show(start){
       for(const choice of results.slice(start,start+50)){
-        const b=control(list,'entry','Добавить · '+choice.path,()=>run(async()=>{
+        const b=control(list,'entry',t('Добавить','Add')+' · '+choice.path,()=>run(async()=>{
           const item=await onPick(choice);
           draft.push(item);picker(false);
           list.scrollTop=list.scrollHeight;
@@ -206,8 +214,9 @@ function mountPlaylistEditor(panel,{items,choices,onSave,onCancel,onPick,name,fo
         element(name,'span','sample',choice.path);
       }
       if(start+50<results.length){
-        const more=control(list,'source','Показать ещё',()=>{more.remove();show(start+50);});
-        more.textContent='Показать ещё';
+        const moreLabel=t('Показать ещё','Show more');
+        const more=control(list,'source',moreLabel,()=>{more.remove();show(start+50);});
+        more.textContent=moreLabel;
       }
     }
     show(0);

@@ -34,7 +34,7 @@ const load=(name,resolve)=>{const m={exports:{}};new Function('module','require'
 function standalone(){
   const core={};
   for(const file of ['score.js','bars.js'])new Function('globalThis',fs.readFileSync(path.join(source,file),'utf8'))(core);
-  const api=load('obsidian/editor.js',name=>name==='obsidian'?obsidian:core);
+  const api=load('obsidian/editor.js',name=>name==='obsidian'?obsidian:name==='./i18n'?require('../i18n'):core);
   return {...api,...core};
 }
 function clean(){

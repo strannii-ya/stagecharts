@@ -1,8 +1,9 @@
 'use strict';
+const {t}=require('./i18n');
 
 // Keep saved settings independent of the platform's installed font names.
 const fonts=new Map([
-  ['system','Системный'],
+  ['system',t('Системный','System')],
   ['avenir','Avenir Next'],
   ['georgia','Georgia'],
   ['menlo','Menlo'],
@@ -21,7 +22,7 @@ function fontPicker(body,prefs,preview){
   row.className='stc-option stc-type-option';
   const label=doc.createElement('span');
   label.className='stc-option-label';
-  label.textContent='Шрифт аккордов';
+  label.textContent=t('Шрифт аккордов','Chord font');
   const select=doc.createElement('select');
   select.className='stc-chord-font';
   select.setAttribute('aria-label',label.textContent);

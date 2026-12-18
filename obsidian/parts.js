@@ -1,5 +1,6 @@
 'use strict';
 
+const {t}=require('./i18n');
 const {Score}=require('./core');
 const {setIcon}=require('obsidian');
 const {decorate,groupFor,groupColor,tint}=require('./appearance');
@@ -20,9 +21,13 @@ function repeatWarning(number,name,before,after){
   if(!before?.length || before.length!==after?.length) return '';
   const index=before.findIndex((value,i)=>value!==after[i]);
   if(index<0) return '';
-  const describe=value=>value==='%' || value==='𝄎'?'нет предыдущего такта':'«'+value+'»';
-  return 'Проверьте знак повтора такта (%) в части № '+number+' «'+name+'». До правки — '+
-    describe(before[index])+', после — '+describe(after[index])+'.';
+  const missing=value=>value==='%' || value==='𝄎';
+  const describe=value=>missing(value)?'нет предыдущего такта':'«'+value+'»';
+  const from=before[index], to=after[index];
+  return t('Проверьте знак повтора такта (%) в части № '+number+' «'+name+'». До правки — '+describe(from)+', после — '+describe(to)+'.',
+    'Check the repeat sign (%) in section '+number+' “'+name+'”. '+
+    (missing(to)?'It used to repeat “'+from+'”. There is no preceding bar now.':
+      missing(from)?'It now repeats “'+to+'”.':'It changes from “'+from+'” to “'+to+'”.'));
 }
 
 function openParts(root,prefs,source,index,done,reveal){
@@ -86,23 +91,23 @@ function openParts(root,prefs,source,index,done,reveal){
   }
   function list(delta){
     const scroll=body.scrollTop;
-    page('Форма');
+    page(t('Форма','Form'));
     reveal?.(selected,source);
-    if(source!==original) top.prepend(action('Отмена',cancelPage,'plain'));
-    const finish=source===original ? action('Закрыть',cancelPage)
-      : action('Готово',()=>close({source},selected));
+    if(source!==original) top.prepend(action(t('Отмена','Cancel'),cancelPage,'plain'));
+    const finish=source===original ? action(t('Закрыть','Close'),cancelPage)
+      : action(t('Готово','Done'),()=>close({source},selected));
     const rows=[];
     for(const [i,part] of details.entries()){
       if(!part.joined || !part.empty || !details[i-1]?.empty) rows.push([]);
       rows.at(-1).push(i);
     }
     const canLink=details.some((part,i)=>part.empty && details[i-1]?.empty);
-    element(body,'div','color-copy','Нажмите на название, чтобы изменить, скопировать или удалить часть.'+
-      (canLink?' Цепочка справа соединяет строки, между названиями разделяет их.':''));
+    element(body,'div','color-copy',t('Нажмите на название, чтобы изменить, скопировать или удалить часть.','Tap a section name to edit, copy or delete it.')+
+      (canLink?t(' Цепочка справа соединяет строки, между названиями разделяет их.',' Tap the link on the right to join rows. Tap the link between names to split them.'):''));
     let focus;
     function link(parent,i){
       const {name,joined}=details[i];
-      const label=(joined?'Разделить':'В одну строку')+' · '+details[i-1].name+' и '+name;
+      const label=(joined?t('Разделить','Split'):t('В одну строку','Join on one line'))+' · '+details[i-1].name+t(' и ',' and ')+name;
       const b=control(parent,'part-join',label,()=>join(i));
       b.title=label;
       b.setAttribute('aria-pressed',String(joined));
@@ -119,12 +124,12 @@ function openParts(root,prefs,source,index,done,reveal){
       for(const i of indices){
         if(i!==first) link(members,i);
         const {name,effectiveTimes:times,ref}=details[i], label=(i+1)+' · '+name;
-        const b=control(members,'color-row','Изменить часть '+label,()=>form(i));
+        const b=control(members,'color-row',t('Изменить часть ','Edit section ')+label,()=>form(i));
         tint(b,groupColor(prefs,groupFor(name)));
         element(b,'span','color-label',(chain?name:label)+(times>1?' ×'+times:''));
         if (ref!=null) {
-          const origin=element(b,'span','part-origin','↩ № '+(ref+1));
-          origin.title='Аккорды из части «'+details[ref].name+'»';
+          const origin=element(b,'span','part-origin',t('↩ № ','↩ ')+(ref+1));
+          origin.title=t('Аккорды из части «'+details[ref].name+'»','Chords from “'+details[ref].name+'”');
         }
         if(!chain) symbol(b,'pencil');
         if(selected===i) focus??=b;
@@ -132,9 +137,9 @@ function openParts(root,prefs,source,index,done,reveal){
       if(details[next]?.empty && details[next-1].empty) link(row,next);
       const label=(first+1)+' · '+indices.map(i=>details[i].name).join(' → ');
       if(details.length>1) for(const step of [-1,1]){
-        const direction=step<0?'вверх':'вниз';
-        const b=control(row,'part-move','Переместить '+direction+' · '+label,()=>move(rows,r,step));
-        b.title='Переместить '+direction;
+        const direction=step<0?t('Переместить вверх','Move up'):t('Переместить вниз','Move down');
+        const b=control(row,'part-move',direction+' · '+label,()=>move(rows,r,step));
+        b.title=direction;
         setIcon(b,step<0?'arrow-up':'arrow-down');
         b.disabled=!rows[r+step];
         if(selected===first && step===delta && !b.disabled) focus=b;
@@ -143,8 +148,10 @@ function openParts(root,prefs,source,index,done,reveal){
     // A return resolves to a preceding definition. Warn before committing if
     // the new order would silently change the music in expanded mode.
     const affected=details.find((part,i)=>order[i].ref!==order[part.ref]?.original);
-    if(affected) error.textContent='Проверьте повтор «'+affected.name+'». Теперь '+
-      (affected.ref==null?'перед ним нет части с нужными аккордами.':'он ссылается на часть № '+(affected.ref+1)+'.');
+    if(affected) error.textContent=t('Проверьте повтор «'+affected.name+'». Теперь '+
+      (affected.ref==null?'перед ним нет части с нужными аккордами.':'он ссылается на часть № '+(affected.ref+1)+'.'),
+      'Check the repeat of “'+affected.name+'”. '+
+      (affected.ref==null?'No earlier section supplies its chords.':'It now uses the chords from section '+(affected.ref+1)+'.'));
     repeats=source===original?initialRepeats:Score.sectionRepeatValues(source);
     const changed=repeats.map((values,i)=>repeatWarning(i+1,details[i].name,order[i].repeats,values));
     error.textContent=[error.textContent,...changed].filter(Boolean).join(' ');
@@ -153,8 +160,8 @@ function openParts(root,prefs,source,index,done,reveal){
     focus?.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   function formActions(submit){
-    const cancel=action('Отмена',cancelPage,'plain');
-    const apply=action('Применить',submit);
+    const cancel=action(t('Отмена','Cancel'),cancelPage,'plain');
+    const apply=action(t('Применить','Apply'),submit);
     top.prepend(cancel);
     panel.onkeydown=e=>{
       if(e.isComposing || e.key!=='Enter' || !e.target.matches('input')) return;
@@ -171,20 +178,21 @@ function openParts(root,prefs,source,index,done,reveal){
     return input;
   }
   function cueForm(id){
-    page('Пометка');
+    page(t('Пометка','Cue'));
     panel.classList.add('stc-cue-edit');
     const value=Score.cues(source)[id];
     const submit=()=>apply(input.value);
     formActions(submit);
-    const input=field('Пометка',value,'Текст пометки');
+    const input=field(t('Пометка','Cue'),value,t('Текст пометки','Cue text'));
     function apply(text){
       try{
         const next=Score.editCue(source,id,text);
         close({source:next},text.trim()?index:undefined);
       }catch(e){error.textContent=e.message;}
     }
-    const remove=control(body,'cue-remove','Удалить пометку',()=>apply(''));
-    remove.textContent='Удалить пометку';
+    const removeLabel=t('Удалить пометку','Delete cue');
+    const remove=control(body,'cue-remove',removeLabel,()=>apply(''));
+    remove.textContent=removeLabel;
     input.focus({preventScroll:true});
     input.setSelectionRange(0,value.length);
   }
@@ -206,56 +214,62 @@ function openParts(root,prefs,source,index,done,reveal){
     const next=Score.deleteSection(source,i);
     const after=Score.sectionLayout(next);
     const part=details[i];
-    page('Удалить часть?');
+    page(t('Удалить часть?','Delete section?'));
     panel.setAttribute('role','alertdialog');
     cancelPage=()=>form(i);
-    const stay=action('Отмена',cancelPage,'plain');
+    const stay=action(t('Отмена','Cancel'),cancelPage,'plain');
     top.prepend(stay);
-    element(body,'div','part-delete-title','№ '+(i+1)+' · '+part.name);
-    element(body,'div','color-copy',!next.trim()?'Цифровка останется пустой. Текст заметки за её пределами сохранится.':
-      part.empty?'Из формы исчезнет только этот заголовок с его пометками.':
-      'Вместе с частью удалятся её аккорды, повторы и пометки.');
+    element(body,'div','part-delete-title',t('№ ','Section ')+(i+1)+' · '+part.name);
+    element(body,'div','color-copy',!next.trim()?t('Цифровка останется пустой. Текст заметки за её пределами сохранится.','This will leave the chart empty. The rest of the note will stay intact.'):
+      part.empty?t('Из формы исчезнет только этот заголовок с его пометками.','Only this heading and its cues will be removed.'):
+      t('Вместе с частью удалятся её аккорды, повторы и пометки.','This also deletes the chords, repeats and cues in this section.'));
     for(const [j,other] of details.entries()){
       if(other.ref!==i) continue;
       const ref=after[j-1].ref;
-      element(body,'div','warning','Повтор № '+(j+1)+' «'+other.name+'» '+
-        (ref===undefined?'останется без аккордов.':'будет брать аккорды из части № '+(ref+1)+' «'+after[ref].name+'».'));
+      element(body,'div','warning',t(
+        'Повтор № '+(j+1)+' «'+other.name+'» '+
+          (ref===undefined?'останется без аккордов.':'будет брать аккорды из части № '+(ref+1)+' «'+after[ref].name+'».'),
+        'Section '+(j+1)+' “'+other.name+'” '+
+          (ref===undefined?'will lose its chords.':'will use the chords from section '+(ref+1)+' “'+after[ref].name+'”.')
+      ));
     }
     for(const [j,values] of Score.sectionRepeatValues(next).entries()){
       const before=j<i?j:j+1;
       const message=repeatWarning(before+1,after[j].name,repeats[before],values);
       if(message) element(body,'div','warning',message);
     }
-    const remove=control(body,'part-remove','Удалить',()=>splice(next,i,false));
-    remove.textContent='Удалить';
+    const removeLabel=t('Удалить','Delete');
+    const remove=control(body,'part-remove',removeLabel,()=>splice(next,i,false));
+    remove.textContent=removeLabel;
     stay.focus({preventScroll:true});
   }
   function form(i){
     reveal?.(i,source);
     const adding=!details.length;
     const part=details[i]||{name:'',cue:'',editableCue:'',effectiveTimes:1,times:1};
-    page(adding?'Новая часть':'Часть '+(i+1));
+    page(adding?t('Новая часть','New section'):t('Часть ','Section ')+(i+1));
     if(source!==original) cancelPage=()=>list();
     const apply=formActions(submit);
-    const name=field('Название части',part.name,'Например, Куплет');
+    const name=field(t('Название части','Section name'),part.name,t('Например, Куплет','e.g. Verse'));
     const target=details[part.ref];
     let inherit=part.inherited, inheritButton;
     if(target){
-      element(body,'div','color-copy','Аккорды из части № '+(part.ref+1)+' «'+target.name+'».');
+      element(body,'div','color-copy',t('Аккорды из части № '+(part.ref+1)+' «'+target.name+'».',
+        'Chords from section '+(part.ref+1)+' “'+target.name+'”.'));
     }
     const row=element(body,'div','option');
-    element(row,'span','option-label','Число проходов');
+    element(row,'span','option-label',t('Число проходов','Passes'));
     const adjust=element(row,'div','adjust');
-    const less=control(adjust,'decrease','Меньше проходов части',()=>step(-1));
+    const less=control(adjust,'decrease',t('Меньше проходов части','Decrease section passes'),()=>step(-1));
     setIcon(less,'minus');
     const times=element(adjust,'input','part-times');
     times.type='text';times.inputMode='numeric';times.maxLength=2;
-    times.setAttribute('aria-label','Число проходов части');
+    times.setAttribute('aria-label',t('Число проходов части','Section passes'));
     times.value=String(part.effectiveTimes);
-    const more=control(adjust,'increase','Больше проходов части',()=>step(1));
+    const more=control(adjust,'increase',t('Больше проходов части','Increase section passes'),()=>step(1));
     setIcon(more,'plus');
     if (target) {
-      inheritButton=control(body,'part-inherit','Число проходов как в исходной части',()=>{
+      inheritButton=control(body,'part-inherit',t('Число проходов как в исходной части','Use the same number of passes as the original section'),()=>{
         inherit=!inherit;
         if(inherit) times.value=String(target.effectiveTimes);
         limits();
@@ -271,17 +285,17 @@ function openParts(root,prefs,source,index,done,reveal){
       less.disabled=Number(times.value)<=1;more.disabled=Number(times.value)>=99;
       if(inheritButton){
         inheritButton.setAttribute('aria-checked',String(inherit));
-        inheritButton.textContent=(inherit?'✓ ':'')+'Как в части № '+(part.ref+1)+' · ×'+target.effectiveTimes;
+        inheritButton.textContent=(inherit?'✓ ':'')+t('Как в части № ','Match section ')+(part.ref+1)+' · ×'+target.effectiveTimes;
       }
     }
     limits();times.oninput=manual;
-    const cue=field('Пометка',part.editableCue,'Например, тише');
+    const cue=field(t('Пометка','Cue'),part.editableCue,t('Например, тише','e.g. Play softly'));
     if(!adding){
       const actions=element(body,'div','part-actions');
       const run=copy=>{
         if(name.value!==part.name || cue.value!==part.editableCue || inherit!==part.inherited ||
            times.value!==String(part.effectiveTimes)){
-          error.textContent='Сначала примените или отмените изменения в полях части.';
+          error.textContent=t('Сначала примените или отмените изменения в полях части.','Apply or cancel your changes to this section first.');
           return;
         }
         try{
@@ -289,15 +303,16 @@ function openParts(root,prefs,source,index,done,reveal){
           else confirmDelete(i);
         }catch(e){error.textContent=e.message;}
       };
-      const copy=control(actions,'part-copy','Создать копию',()=>run(true));
-      symbol(copy,'copy');element(copy,'span','label','Создать копию');
-      const remove=control(actions,'part-remove','Удалить часть',()=>run(false));
-      symbol(remove,'trash-2');element(remove,'span','label','Удалить часть');
+      const copyLabel=t('Создать копию','Copy section'), removeLabel=t('Удалить часть','Delete section');
+      const copy=control(actions,'part-copy',copyLabel,()=>run(true));
+      symbol(copy,'copy');element(copy,'span','label',copyLabel);
+      const remove=control(actions,'part-remove',removeLabel,()=>run(false));
+      symbol(remove,'trash-2');element(remove,'span','label',removeLabel);
     }
     function submit(){
       try{
-        if(!name.value.trim()) throw Error('Введите название части.');
-        const base=adding?'[Часть]\n'+source:source;
+        if(!name.value.trim()) throw Error(t('Введите название части.','Enter a section name.'));
+        const base=adding?t('[Часть]\n','[Section]\n')+source:source;
         const patch={name:name.value,editableCue:cue.value};
         if(target && inherit && times.value===String(target.effectiveTimes)) patch.inherit=true;
         else if(target || times.value!==String(part.effectiveTimes)) patch.times=times.value;

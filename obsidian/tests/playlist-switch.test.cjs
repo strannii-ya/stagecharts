@@ -143,3 +143,31 @@ test('a one-song folder can switch to a concert and back, and does not list ordi
   await click('Готово');
   await click('Песни в папке');assert.equal(selector().value,'');
 });
+
+test('two !-prefixed setlists in one folder are selectable without changing the folder default',async t=>{
+  const plugin=loadPlugin(process.env.PLUGIN_DIR);
+  const {vault,workspace}=plugin.app;
+  t.after(()=>{plugin.unload();document.body.replaceChildren();assert.equal(vault.writes.length,0);});
+  const first=vault.add('Live/01 Вечер.md',chart('C'));
+  vault.add('Live/02 Ночь.md',chart('D'));
+  const header='---\nstagecharts: setlist\n---\n\n';
+  const a=vault.add('Live/!Пятница.md',header+'1. [[02 Ночь]]\n2. [[01 Вечер]]');
+  const b=vault.add('Live/!Суббота.md',header+'- [[01 Вечер]]\n- [[02 Ночь]]');
+  vault.add('Live/!Заметки.md','stagecharts: setlist\n\n[[02 Ночь]]');
+  await plugin.onload();
+  workspace.show(a);
+  await plugin.runCommand('open');
+  await click(find('.stc-footer .stc-queue'));
+  assert.deepEqual([...selector().options].map(x=>x.value).sort(),['',a.path,b.path].sort());
+  assert.equal(selector().value,a.path);
+  check(['Ночь','Вечер'],0,'D');
+  await choose(b.path);
+  check(['Вечер','Ночь'],1,'D');
+  await choose(a.path);
+  check(['Ночь','Вечер'],0,'D');
+  await click('Готово');
+  plugin.active.shutdown();
+  await plugin.launch(first.parent,'folder');
+  assert.equal(plugin.active.set.kind,'folder');
+  assert.deepEqual(plugin.active.set.tracks.map(track=>track.title),['Вечер','Ночь']);
+});

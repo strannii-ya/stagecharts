@@ -1,5 +1,6 @@
 'use strict';
 
+const { t } = require('./i18n');
 const { Score, BarEditor } = require('./core');
 const { setIcon } = require('obsidian');
 const { openParts, decorateEditor } = require('./parts');
@@ -39,39 +40,39 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
   root.className = 'stc-editor';
   const body = add(root, 'div', 'body');
   const top = add(body, 'div', 'top');
-  const exit = button(top, 'icon', 'Закрыть редактор', cancel, 'x');
-  const name = add(top, 'strong', 'name', title || 'Цифровка');
+  const exit = button(top, 'icon', t('Закрыть редактор','Close editor'), cancel, 'x');
+  const name = add(top, 'strong', 'name', title || t('Цифровка','Chord chart'));
   name.title = name.textContent;
-  const sections=parts && button(top,'parts','Форма',()=>editPart());
+  const sections=parts && button(top,'parts',t('Форма','Form'),()=>editPart());
   if (sections) {
     const icon=doc.createElement('span');
     setIcon(icon,'list');
     sections.prepend(icon);
-    sections.title='Изменить форму песни';
+    sections.title=t('Изменить форму песни','Edit song form');
   }
-  const save = button(top, 'save', 'Сохранить', submit);
+  const save = button(top, 'save', t('Сохранить','Save'), submit);
 
   const toolbar = add(body, 'div', 'toolbar');
   const tabs = add(toolbar, 'div', 'tabs');
   tabs.setAttribute('role', 'group');
-  tabs.setAttribute('aria-label', 'Способ редактирования');
-  const visual = button(tabs, 'tab', 'Такты', () => switchMode('bars'));
-  const text = button(tabs, 'tab', 'Текст', () => switchMode('text'));
-  const undo = button(toolbar, 'icon', 'Отменить правку', () => restore(past, future), 'undo-2');
-  const redo = button(toolbar, 'icon', 'Вернуть правку', () => restore(future, past), 'redo-2');
+  tabs.setAttribute('aria-label', t('Способ редактирования','Editing mode'));
+  const visual = button(tabs, 'tab', t('Такты','Bars'), () => switchMode('bars'));
+  const text = button(tabs, 'tab', t('Текст','Text'), () => switchMode('text'));
+  const undo = button(toolbar, 'icon', t('Отменить правку','Undo'), () => restore(past, future), 'undo-2');
+  const redo = button(toolbar, 'icon', t('Вернуть правку','Redo'), () => restore(future, past), 'redo-2');
   const label = add(toolbar, 'label', 'key');
-  add(label, 'span', '', 'Исходная тональность');
+  add(label, 'span', '', t('Исходная тональность','Original key'));
   const picker = add(label, 'select', 'picker');
-  picker.title = keyLocked ? 'Тональность варианта из заметки' : 'Исходная тональность';
+  picker.title = keyLocked ? t('Тональность варианта из заметки','Arrangement key from the note') : t('Исходная тональность','Original key');
   picker.setAttribute('aria-label', picker.title);
   picker.disabled = keyLocked;
   function option(parent, value) {
-    add(parent, 'option', '', value ? value.replace('#', '♯').replace('b', '♭') : 'Тон. —').value = value;
+    add(parent, 'option', '', value ? value.replace('#', '♯').replace('b', '♭') : t('Тон. —','Key —')).value = value;
   }
   option(picker, '');
   for (const [label, keys] of [
-    ['Мажор', 'C Db D Eb E F F# Gb G Ab A Bb B Cb C#'],
-    ['Минор', 'Cm C#m Dm D#m Ebm Em Fm F#m Gm G#m Abm Am A#m Bbm Bm']
+    [t('Мажор','Major'), 'C Db D Eb E F F# Gb G Ab A Bb B Cb C#'],
+    [t('Минор','Minor'), 'Cm C#m Dm D#m Ebm Em Fm F#m Gm G#m Abm Am A#m Bbm Bm']
   ]) {
     const group = add(picker, 'optgroup');
     group.label = label;
@@ -91,7 +92,7 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
   dialog.setAttribute('aria-modal', 'true');
   const question = add(dialog, 'strong');
   const details = add(dialog, 'p');
-  const stay = button(dialog, 'save', 'Продолжить правку', resume);
+  const stay = button(dialog, 'save', t('Продолжить правку','Keep editing'), resume);
   const confirm = button(dialog, 'discard');
 
   function historyButtons() {
@@ -114,8 +115,10 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
     for (const [i,part] of next.entries()) {
       const before = definitions.get(part.name)?.pop();
       if (before && !before.empty && part.ref != null) {
-        messages.push('Часть № '+(i+1)+' «'+part.name+'» теперь повторяет аккорды части № '+
-          (part.ref+1)+' «'+next[part.ref].name+'».');
+        messages.push(t(
+          'Часть № '+(i+1)+' «'+part.name+'» теперь повторяет аккорды части № '+(part.ref+1)+' «'+next[part.ref].name+'».',
+          'Section '+(i+1)+' “'+part.name+'” now repeats the chords from section '+(part.ref+1)+' “'+next[part.ref].name+'”.'
+        ));
       }
     }
     return messages.join(' ');
@@ -147,7 +150,7 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
   function editPart(index){
     if (dismissParts || busy || asking || bars?.flush()===false) return;
     if (Number.isInteger(index?.cue) && Score.cues(current.source)[index.cue]===undefined) {
-      error.textContent='Пометка больше не найдена. Выберите её на листе ещё раз.';
+      error.textContent=t('Пометка больше не найдена. Выберите её на листе ещё раз.','Cue not found. Select it again on the chart.');
       return;
     }
     rememberPosition();
@@ -257,14 +260,15 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
     }
     input = add(left, 'textarea', 'input');
     input.value = current.source;
-    input.placeholder = '[Куплет]\nAm | F | C | G x2\n\n[Припев]\n|: C | G :| Am | F';
-    input.setAttribute('aria-label', 'Текст цифровки');
+    input.placeholder = t('[Куплет]\nAm | F | C | G x2\n\n[Припев]\n|: C | G :| Am | F',
+      '[Verse]\nAm | F | C | G x2\n\n[Chorus]\n|: C | G :| Am | F');
+    input.setAttribute('aria-label', t('Текст цифровки','Chart text'));
     input.setAttribute('autocorrect', 'off');
     input.autocapitalize = 'off';
     input.spellcheck = false;
     input.scrollTop = positions.text;
     preview = add(panes, 'div', 'preview');
-    preview.setAttribute('aria-label', 'Предпросмотр');
+    preview.setAttribute('aria-label', t('Предпросмотр','Preview'));
     Score.render(preview, current.source, { fontSize: 22, ...layout });
     input.oninput = () => change({ source: input.value }, true);
   }
@@ -304,17 +308,19 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
     if (dismissParts) return dismissParts();
     if (asking) return resume();
     if (!bars?.hasDraft() && current.source === source && current.key === key) return onCancel();
-    ask('Закрыть без сохранения?', 'Правки в этой цифровке будут потеряны.', 'Не сохранять', onCancel);
+    ask(t('Закрыть без сохранения?','Discard changes?'),
+      t('Правки в этой цифровке будут потеряны.','You will lose your changes to this chart.'),
+      t('Не сохранять','Discard'), onCancel);
   }
   async function submit() {
     if (asking || busy || dismissParts || bars?.flush() === false) return;
     if (!current.source.trim() && !current.allowEmpty) {
-      error.textContent = 'Добавьте аккорды или пометку.';
+      error.textContent = t('Добавьте аккорды или пометку.','Add chords or a cue.');
       return;
     }
     const returns = newReturns();
     if (returns) {
-      ask('Сохранить повтор части?', returns, 'Сохранить с повтором', () => {
+      ask(t('Сохранить повтор части?','Save this section as a repeat?'), returns, t('Сохранить с повтором','Save with repeat'), () => {
         resume();
         return persist();
       });
@@ -324,15 +330,15 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
   }
   async function persist() {
     busy = body.inert = true;
-    save.textContent = 'Сохраняю…';
+    save.textContent = t('Сохраняю…','Saving…');
     error.textContent = '';
     try {
       await onSave(current.source, current.key);
     } catch (e) {
-      error.textContent = e?.message || 'Не удалось сохранить цифровку. Попробуйте ещё раз.';
+      error.textContent = e?.message || t('Не удалось сохранить цифровку. Попробуйте ещё раз.','Could not save the chart. Try again.');
     } finally {
       busy = body.inert = false;
-      save.textContent = 'Сохранить';
+      save.textContent = t('Сохранить','Save');
     }
   }
   root.addEventListener('keydown', e => {

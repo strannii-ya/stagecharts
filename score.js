@@ -1,6 +1,7 @@
 /* A chart keeps source offsets, independent of screen width. No HTML from a chart is interpreted. */
 (() => {
   'use strict';
+  const t = globalThis.stagechartsTranslate || (ru => ru);
   const count = v => Math.min(99, Math.max(1, Number(v) || 1));
   const names = {C:0,D:2,E:4,F:5,G:7,A:9,B:11,H:11};
   const flats = 'C Db D Eb E F Gb G Ab A Bb B'.split(' ');
@@ -73,7 +74,7 @@
   const newGroup = (times=1) => ({main:[],alts:[],times});
   const maxDepth = 40;
   const headingRepeat = /^(?:[xх×]\s*(\d{1,2})|(\d{1,2})[xх×])(?=$|[\s.,])/i;
-  const aliasPattern = /^как\s+([^,·!]+)/i;
+  const aliasPattern = /^(?:как|as)\s+([^,·!]+)/i;
   const key=s=>s.trim().toLowerCase().replace(/ё/g,'е');
   const inherited=part=>!!part.ref && !part.explicitTimes;
   const effectiveTimes=part=>inherited(part)?part.ref.root.times:(part.root?.times??part.times);
@@ -82,7 +83,7 @@
   function readDirective(part) {
     let rest=part.cue;
     if (part.ref) {
-      rest=rest.replace(aliasPattern,'').replace(/^[,·]\s*/,'');
+      rest=rest.slice(part.alias?.[0].length || 0).replace(/^[,·]\s*/,'');
       const range=rest.match(/^@?(\d+)\s*[-–](\d+)?(?=[\s,·]|$)/);
       const skip=rest.match(/^-(\d+)(?=[\s,·]|$)/);
       if(range || skip){
@@ -94,8 +95,9 @@
     part.prefix=part.cue.slice(0,part.cue.length-rest.length);
     part.editableCue=rest;
   }
+  const invalidCue=()=>Error(t('Введите пометку в одну строку.','Enter the cue on a single line.'));
   function withCue(part,value) {
-    if(typeof value!=='string') throw Error('Введите пометку в одну строку.');
+    if(typeof value!=='string') throw invalidCue();
     if(!part.prefix || value===part.editableCue) return part.prefix+value;
     const directive=part.prefix.replace(/[\s,·]+$/,'');
     if (!value.trim()) return directive;
@@ -254,6 +256,10 @@
       if (!grouped || times>1) brace=null;
     }
     const defs = new Map();
+    const resolve=name=>{
+      const ref=key(name);
+      return defs.get(ref)||defs.get(ref.replace(/\s+\d+$/,''));
+    };
     for (const part of sections) {
       if (part.items.some(it=>it.type==='bar')) {
         part.root=compile(part);
@@ -266,8 +272,11 @@
       } else {
         if(part.ops.some(op=>op.type==='ending')) endingConflict=true;
         const alias=part.cue.match(aliasPattern);
-        const ref=key(alias?alias[1]:part.name);
-        part.ref=defs.get(ref)||defs.get(ref.replace(/\s+\d+$/,''));
+        // "as softly as possible" can be a cue on an ordinary return. Treat
+        // "as" as a reference only if its target has already been written.
+        // Keep the original Russian grammar for existing unresolved links.
+        if(alias && (/^как\s/i.test(alias[0]) || resolve(alias[1]))) part.alias=alias;
+        part.ref=resolve(part.alias ? part.alias[1] : part.name);
       }
     }
     // Expanded repeats copy these indices from their source objects. Never
@@ -285,18 +294,21 @@
         else if(item.cue) item.cueIndex=cues.push({kind:'bar',start:item.cueStart,text:item.cue})-1;
       }
     }
-    if (unknown) warnings.push('Строка '+unknown.line+'. Аккорд «'+unknown.token.slice(0,32)+'» не распознан. Он останется без транспозиции.');
-    if (endingConflict) warnings.push('Проверьте вольты. Нужны первая вольта, разные номера проходов и такты в каждом окончании.');
-    if (sections.some(part=>part.overDepth)) warnings.push('Слишком много вложенных реприз. Часть знаков повтора пропущена.');
+    if (unknown) warnings.push(t('Строка '+unknown.line+'. Аккорд «'+unknown.token.slice(0,32)+'» не распознан. Он останется без транспозиции.',
+      'Line '+unknown.line+'. Unrecognized chord “'+unknown.token.slice(0,32)+'” will stay in the original key.'));
+    if (endingConflict) warnings.push(t('Проверьте вольты. Нужны первая вольта, разные номера проходов и такты в каждом окончании.',
+      'Check the endings. Start with ending 1, use each pass number only once and include at least one bar in each ending.'));
+    if (sections.some(part=>part.overDepth)) warnings.push(t('Слишком много вложенных реприз. Часть знаков повтора пропущена.',
+      'Too many nested repeats. Some repeat signs were skipped.'));
     return {sections,bars,cues,warnings,endingConflict};
   }
   const cueText=text=>text.replace(/^!+|!+$/g,'').trim()||text;
   function editCue(source,index,value){
     const before=parse(source);
     const cue=before.cues[index];
-    if(!Number.isInteger(index) || !cue) throw Error('Пометка больше не найдена.');
+    if(!Number.isInteger(index) || !cue) throw Error(t('Пометка больше не найдена.','This cue could not be found.'));
     if(typeof value!=='string' || /[\x00-\x08\x0a-\x1f\x7f\u2028\u2029]/.test(value))
-      throw Error('Введите пометку в одну строку.');
+      throw invalidCue();
     const text=value.trim(),old=cueText(cue.text);
     if(text===old) return source;
     // Preserve the original warning markers and spacing outside the visible text.
@@ -337,7 +349,8 @@
       const forced=source.slice(0,start)+next+' %t'+source.slice(end).replace(/^[ \t]+%c(?=[ \t]*(?:\r?\n|$))/i,'');
       if(safe(forced)) return forced;
     }
-    throw Error('Текст меняет разметку такта. Проверьте знаки повторов и тактовые черты.');
+    throw Error(t('Текст меняет разметку такта. Проверьте знаки повторов и тактовые черты.',
+      'This text changes the bar structure. Check the repeat signs and barlines.'));
   }
   // Use the same ordered set of headings as the compact chart, omitting its
   // anonymous lead-in. Heading edits and whole-section moves share these indices.
@@ -350,7 +363,7 @@
       inherited:inherited(part),effectiveTimes:effectiveTimes(part),editableCue:part.editableCue,
       joined:!!part.joined,ref:ids.get(part.ref)}));
   }
-  const invalidSection=()=>Error('Эта часть больше не найдена.');
+  const invalidSection=()=>Error(t('Эта часть больше не найдена.','This section could not be found.'));
   // Separate authored content from the whitespace/arrow between two headings.
   // Leave notes, barlines, endings, repeat markers and comments in their own part.
   function blocksOf(source){
@@ -384,7 +397,8 @@
     const parsed=blocksOf(result);
     if(parsed.length!==order.length || parsed.some((part,i)=>part.body!==order[i].body ||
         part.name!==order[i].name || part.cue!==order[i].cue || part.times!==order[i].times)) {
-      throw Error('Не удалось сохранить границы частей. Проверьте заголовки в режиме «Текст».');
+      throw Error(t('Не удалось сохранить границы частей. Проверьте заголовки в режиме «Текст».',
+        'Could not preserve the section boundaries. Check the headings in Text mode.'));
     }
     return result;
   }
@@ -392,7 +406,8 @@
     const parts=blocksOf(source);
     const left=parts[index-1],right=parts[index];
     if(!Number.isInteger(index) || !left || !right) throw invalidSection();
-    if(joined && (left.root || right.root)) throw Error('В одну строку можно поставить только части без аккордов.');
+    if(joined && (left.root || right.root)) throw Error(t('В одну строку можно поставить только части без аккордов.',
+      'Only sections without written chords can share a row.'));
     if(!!right.joined===joined) return source;
     const gap=separator(left,left.after,joined,source.includes('\r\n')?'\r\n':'\n');
     return checkedOrder(source.slice(0,left.start+left.body.length)+gap+source.slice(right.start),parts);
@@ -445,7 +460,8 @@
     for(const [i,p] of order.entries()){
       const ref=p.ref && parsed[order.indexOf(p.ref)];
       if(ref!==parsed[i].ref)
-        throw Error('Копия изменит ссылку на аккорды. Проверьте названия частей.');
+        throw Error(t('Копия изменит ссылку на аккорды. Проверьте названия частей.',
+          'This copy would change which chords are repeated. Check the section names.'));
     }
     return result;
   }
@@ -513,22 +529,25 @@
   }
   function editSection(source,index,patch={}) {
     const sections=namedSections(source);
-    if (!Number.isInteger(index) || !sections[index]) throw Error('Эта часть больше не найдена.');
-    if (!patch || typeof patch!=='object' || Array.isArray(patch)) throw Error('Проверьте параметры части.');
+    if (!Number.isInteger(index) || !sections[index]) throw invalidSection();
+    if (!patch || typeof patch!=='object' || Array.isArray(patch)) throw Error(t('Проверьте параметры части.','Check the section settings.'));
     const part=sections[index];
     const {name=part.name,times=part.times}=patch;
     const cue=patch.editableCue!==undefined ? withCue(part,patch.editableCue) :
       (patch.cue===undefined ? part.cue : patch.cue);
     const invalid=s=>typeof s!=='string'||/[\x00-\x08\x0a-\x1f\x7f\u2028\u2029]/.test(s);
-    if (invalid(name) || !name.trim() || /[\[\]·]/.test(name)) throw Error('Введите название без скобок, знака «·» и переносов строки.');
-    if (!['string','number'].includes(typeof times) || !/^[1-9]\d?$/.test(String(times))) throw Error('Число проходов должно быть от 1 до 99.');
-    if (invalid(cue)) throw Error('Введите пометку в одну строку.');
+    if (invalid(name) || !name.trim() || /[\[\]·]/.test(name)) throw Error(t('Введите название без скобок, знака «·» и переносов строки.',
+      'Enter a section name without brackets, the “·” character or line breaks.'));
+    if (!['string','number'].includes(typeof times) || !/^[1-9]\d?$/.test(String(times))) throw Error(t('Число проходов должно быть от 1 до 99.',
+      'Enter a pass count from 1 to 99.'));
+    if (invalid(cue)) throw invalidCue();
     const next={name:name.trim(),times:Number(times),cue:cue.trim(),explicitTimes:part.explicitTimes};
     if (part.ref) {
       if (patch.inherit===true) {next.explicitTimes=false;next.times=1;}
       else if (patch.inherit===false || patch.times!==undefined) next.explicitTimes=true;
     } else if (patch.times!==undefined && next.times<part.root?.minPasses) {
-      throw Error('По вольтам нужно не меньше '+part.root.minPasses+' проходов.');
+      throw Error(t('По вольтам нужно не меньше '+part.root.minPasses+' проходов.',
+        'These endings require at least '+part.root.minPasses+' passes.'));
     } else if (next.times!==part.times) next.explicitTimes=next.times>1;
     if (next.name===part.name && next.times===part.times && next.cue===part.cue && next.explicitTimes===part.explicitTimes) return source;
 
@@ -538,7 +557,7 @@
     if (part.root && next.name!==part.name) {
       for (const sec of sections) {
         if (sec.ref!==part) continue;
-        const alias=sec.cue.match(aliasPattern);
+        const alias=sec.alias;
         const target=alias?alias[1].trim():sec.name;
         const updated=key(target)===key(part.name) ? next.name :
           next.name.replace(/\s+\d+$/,'')+(target.match(/\s+\d+$/)?.[0]||'');
@@ -563,19 +582,26 @@
       const actual=parsed[i], wanted=changes.get(sec);
       if (parsed.length!==sections.length || (wanted && (actual.name!==wanted.name || actual.times!==wanted.times ||
           actual.explicitTimes!==(wanted.explicitTimes??sec.explicitTimes) || actual.cue!==wanted.cue))) {
-        throw Error('Проверьте название и пометку. В них есть служебные знаки цифровки.');
+        throw Error(t('Проверьте название и пометку. В них есть служебные знаки цифровки.',
+          'Check the section name and cue for characters reserved for chart notation.'));
       }
       const expectedRef=sec.ref && parsed[ids.get(sec.ref)];
-      if (sec===part && sec.ref && actual.ref!==expectedRef && !aliasPattern.test(next.cue)) {
+      if (sec===part && sec.ref && actual.ref!==expectedRef && !actual.alias) {
         // Giving just a return its own label must not remove its music.
-        const cue='как '+sec.ref.name+(next.cue?', '+next.cue:'');
-        if (aliasPattern.test(cue)) return editSection(source,index,{...next,cue,inherit:!next.explicitTimes});
+        // A name containing a delimiter may not be representable as a reference.
+        const reference=t('как ','as ')+sec.ref.name;
+        if (reference.match(aliasPattern)?.[1]===sec.ref.name) {
+          const cue=reference+(next.cue?', '+next.cue:'');
+          return editSection(source,index,{...next,cue,inherit:!next.explicitTimes});
+        }
       }
       if (sec===part && patch.editableCue!==undefined && (actual.editableCue!==patch.editableCue.trim() ||
           sec.from!==actual.from || sec.to!==actual.to || !!sec.ref!==!!actual.ref))
-        throw Error('Пометка меняет повтор части. Измените ссылку или диапазон в режиме «Текст».');
+        throw Error(t('Пометка меняет повтор части. Измените ссылку или диапазон в режиме «Текст».',
+          'This cue changes the repeat. Edit the section reference or bar range in Text mode.'));
       if ((sec!==part || sec.ref) && actual.ref!==expectedRef) {
-        throw Error('Это название изменит порядок повторов. Выберите другое.');
+        throw Error(t('Это название изменит порядок повторов. Выберите другое.',
+          'This name would change which section is repeated. Choose a different name.'));
       }
     }
     return result;
@@ -748,7 +774,7 @@
     const el=node(parent,'span',urgent?'cue sc-warning':'cue',cueText(s));
     if(!onCue || !Number.isInteger(index)) return;
     el.setAttribute('role','button');
-    el.setAttribute('aria-label','Изменить пометку · '+el.textContent);
+    el.setAttribute('aria-label',t('Изменить пометку · ','Edit cue · ')+el.textContent);
     el.setAttribute('data-cue-index',String(index));
     el.tabIndex=0;
     el.onclick=e=>{e.stopPropagation();onCue(index);};
@@ -828,13 +854,13 @@
         if (placeholder) {
           el.classList.add('sc-insertion');
           el.setAttribute('role','status');
-          el.setAttribute('aria-label','Место для нового такта');
+          el.setAttribute('aria-label',t('Место для нового такта','New bar position'));
           label.textContent='+';
         } else if (onBar) {
           const button=separate?label:el;
           button.type='button';
           button.dataset.start=String(b.start);
-          button.setAttribute('aria-label','Такт '+text);
+          button.setAttribute('aria-label',t('Такт ','Bar ')+text);
           button.setAttribute('aria-pressed',String(selected));
           button.addEventListener('click',()=>onBar(barData(b)));
         }
@@ -894,7 +920,8 @@
       }
       flush();
     }
-    if (chart.limited) note(score,'!Слишком много повторов. Показано начало цифровки.');
+    if (chart.limited) note(score,t('!Слишком много повторов. Показано начало цифровки.',
+      '!Too many repeats. Only the beginning of the chart is shown.'));
     opts.decorate?.(score);
     host.replaceChildren(score);
     return parsed.bars.map(barData);

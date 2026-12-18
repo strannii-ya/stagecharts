@@ -1,24 +1,31 @@
 'use strict';
 const {parseNote}=require('./notation');
 const {readSong,saveNote,linked,entry,defaultLists,playable}=require('./songs');
+const {t}=require('./i18n');
 
 const localPath=(folder,name)=>(folder.path==='/'?'':folder.path+'/')+name+'.md';
-const conflict=()=>Error('Сет-лист изменился. Откройте его заново перед сохранением.');
-const invalid=()=>Error('Не удалось сохранить ссылки. Проверьте разметку сет-листа в Obsidian.');
+const conflict=()=>Error(t('Сет-лист изменился. Откройте его заново перед сохранением.',
+  'The setlist has changed. Reopen it before saving.'));
+const invalid=()=>Error(t('Не удалось сохранить ссылки. Проверьте разметку сет-листа в Obsidian.',
+  'Could not save the links. Check the setlist formatting in Obsidian.'));
 
 function suggestedName(folder){
   const names=new Set(folder.children.map(f=>f.name.toLowerCase()));
+  const base=t('Сет-лист','Setlist');
+  const suggestion=n=>n===1?base:base+' '+n;
   let n=defaultLists(folder).length?2:1;
-  while(names.has((n===1?'сет-лист':'сет-лист '+n)+'.md')) n++;
-  return n===1?'Сет-лист':'Сет-лист '+n;
+  while(names.has(suggestion(n).toLowerCase()+'.md')) n++;
+  return suggestion(n);
 }
 function newTarget(app,folder,value){
   const basename=value.trim().replace(/\.md$/i,'').trim();
   if(!basename || /^[.]/.test(basename) || /[\\/:*?"<>|\r\n]/.test(basename))
-    throw Error('Введите название файла без пути и специальных символов.');
+    throw Error(t('Введите название файла без пути и специальных символов.',
+      'Enter a file name without a path or special characters.'));
   const path=localPath(folder,basename);
   if(app.vault.getAbstractFileByPath(path) || folder.children.some(f=>f.name.toLowerCase()===basename.toLowerCase()+'.md'))
-    throw Error('Такая заметка уже есть. Выберите другое название.');
+    throw Error(t('Такая заметка уже есть. Выберите другое название.',
+      'A note with that name already exists. Choose another name.'));
   return {basename,path,parent:folder};
 }
 function wiki(app,track,target){
@@ -31,7 +38,8 @@ function wiki(app,track,target){
     if(heading && !/[\[\]#|\r\n]/.test(heading) && entry(song,{heading}).block===block)
       anchor='#'+heading;
     else if(heading || entry(song).block!==block)
-      throw Error('Дайте варианту песни «'+file.basename+'» уникальный заголовок без символов #, |, [ и ].');
+      throw Error(t('Дайте варианту песни «'+file.basename+'» уникальный заголовок без символов #, |, [ и ].',
+        'Give this arrangement of “'+file.basename+'” a unique heading without #, |, [ or ].'));
   }
   // Short links within one folder, fully qualified paths elsewhere. Never
   // silently pick the other arrangement if two songs have the same basename.
@@ -39,7 +47,8 @@ function wiki(app,track,target){
   for(const ref of [name,file.path]){
     if(!/[\[\]#|\r\n]/.test(ref) && linked(app,{target:ref},target)===file) return '[['+ref+anchor+']]';
   }
-  throw Error('Не удалось однозначно сослаться на «'+file.basename+'». Проверьте имя файла или добавьте ссылку вручную в Obsidian.');
+  throw Error(t('Не удалось однозначно сослаться на «'+file.basename+'». Проверьте имя файла или добавьте ссылку вручную в Obsidian.',
+    'Could not create a unique link to “'+file.basename+'”. Check the file name or add the link manually in Obsidian.'));
 }
 function replaceRows(source,bodies){
   const {text,note:{listRows:rows}}=source;
@@ -84,7 +93,8 @@ function canEditList(set){
 function playlistDraft(app,set){
   const existing=set.kind==='set'?set.source:null;
   const folder=set.kind==='folder'?set.target:set.target.parent;
-  if(existing && !canEditList(set)) throw Error('Откройте список в Obsidian, чтобы сохранить разделы и пометки.');
+  if(existing && !canEditList(set)) throw Error(t('Откройте список в Obsidian, чтобы сохранить разделы и пометки.',
+    'Edit this setlist in Obsidian to keep its sections and notes intact.'));
   const rows=existing?.note.listRows;
   const originals=new Map(set.tracks.map((t,i)=>[t,rows?.[i]]));
   const initial=existing?set.tracks:set.tracks.flatMap(track=>{
@@ -114,7 +124,7 @@ function playlistDraft(app,set){
     return selected;
   }
   async function save(items,name){
-    if(!items.length) throw Error('Добавьте хотя бы одну песню.');
+    if(!items.length) throw Error(t('Добавьте хотя бы одну песню.','Add at least one song.'));
     if(existing && (existing.note.listRows!==rows || !canEditList(set))) throw conflict();
     const target=existing?.file || newTarget(app,folder,name);
     const bodies=items.map(t=>originals.get(t)?.body ?? wiki(app,t,target));

@@ -1,22 +1,23 @@
 'use strict';
+const {t}=require('./i18n');
 const {applyChordFont,validFont}=require('./fonts');
 
 // Identifiers are saved instead of literal CSS. Both themes use the same choices.
 const swatches=Object.freeze({
-  sky:'Голубой', rose:'Розовый', mint:'Мятный', lilac:'Сиреневый',
-  peach:'Персиковый', sand:'Песочный', leaf:'Фисташковый', mist:'Серый',
-  off:'Без цвета'
+  sky:t('Голубой','Sky'), rose:t('Розовый','Rose'), mint:t('Мятный','Mint'), lilac:t('Сиреневый','Lilac'),
+  peach:t('Персиковый','Peach'), sand:t('Песочный','Sand'), leaf:t('Фисташковый','Pistachio'), mist:t('Серый','Gray'),
+  off:t('Без цвета','No color')
 });
 const definitions=[
-  ['intro','Интро','mint',/^(?:вступление|интро|intro(?:duction)?)(?![a-zа-я])/],
-  ['verse','Куплет','sky',/^(?:куплет|запев|verse)(?![a-zа-я])/],
-  ['pre','Предприпев','lilac',/^(?:пред[\s-]*припев|пре[\s-]*(?:припев|хорус)|pre[\s-]*chorus)(?![a-zа-я])/],
-  ['chorus','Припев','rose',/^(?:припев|рефрен|chorus|refrain)(?![a-zа-я])/],
-  ['bridge','Бридж','peach',/^(?:бридж|мост|bridge|middle[\s-]*8)(?![a-zа-я])/],
-  ['interlude','Проигрыш','leaf',/^(?:проигрыш|интерлюдия|инструментал|interlude|instrumental)(?![a-zа-я])/],
-  ['solo','Соло','sand',/^(?:(?:бас|гитар(?:а|ное)|клавиши|саксофон|bass|guitar|piano)[\s-]+)?(?:соло|solo)(?![a-zа-я])/],
-  ['outro','Кода','mist',/^(?:кода|концовка|финал|аутро|окончание|outro|ending|coda|finale)(?![a-zа-я])/],
-  ['break','Брейк','mist',/^(?:брейк|перебивка|break(?:down)?)(?![a-zа-я])/]
+  ['intro',t('Интро','Intro'),'mint',/^(?:вступление|интро|intro(?:duction)?)(?![a-zа-я])/],
+  ['verse',t('Куплет','Verse'),'sky',/^(?:куплет|запев|verse)(?![a-zа-я])/],
+  ['pre',t('Предприпев','Pre-chorus'),'lilac',/^(?:пред[\s-]*припев|пре[\s-]*(?:припев|хорус)|pre[\s-]*chorus)(?![a-zа-я])/],
+  ['chorus',t('Припев','Chorus'),'rose',/^(?:припев|рефрен|chorus|refrain)(?![a-zа-я])/],
+  ['bridge',t('Бридж','Bridge'),'peach',/^(?:бридж|мост|bridge|middle[\s-]*8)(?![a-zа-я])/],
+  ['interlude',t('Проигрыш','Interlude'),'leaf',/^(?:проигрыш|интерлюдия|инструментал|interlude|instrumental)(?![a-zа-я])/],
+  ['solo',t('Соло','Solo'),'sand',/^(?:(?:бас|гитар(?:а|ное)|клавиши|саксофон|bass|guitar|piano)[\s-]+)?(?:соло|solo)(?![a-zа-я])/],
+  ['outro',t('Кода','Outro'),'mist',/^(?:кода|концовка|финал|аутро|окончание|outro|ending|coda|finale)(?![a-zа-я])/],
+  ['break',t('Брейк','Break'),'mist',/^(?:брейк|перебивка|break(?:down)?)(?![a-zа-я])/]
 ];
 const groups=definitions.map(([id,label,color,match])=>({id,label,color,match}));
 const normalize=s=>s.normalize('NFC').trim().toLowerCase().replace(/ё/g,'е').replace(/[‐‑‒–—−]/g,'-').replace(/\s+/g,' ');
@@ -109,9 +110,9 @@ function decorate(score,prefs,openSection){
     tint(block,groupColor(prefs,groupFor(name)));
     if (/вход баса|стоп|модуляц|пауза|\bstop\b|!/i.test(name)) title.classList.add('stc-alert');
     if(openSection){
-      title.title='Изменить часть';
+      title.title=t('Изменить часть','Edit section');
       title.setAttribute('role','button');
-      title.setAttribute('aria-label','Изменить часть '+(i+1)+' · '+name);
+      title.setAttribute('aria-label',t('Изменить часть ','Edit section ')+(i+1)+' · '+name);
       title.tabIndex=0;
       title.onclick=()=>openSection(i);
       title.onkeydown=e=>{

@@ -1,4 +1,5 @@
 'use strict';
+const {t}=require('./i18n');
 const {Plugin, Notice, setIcon, MarkdownRenderChild} = require('obsidian');
 const {Score} = require('./core');
 const {isMarkdown,loadSet,readSong} = require('./songs');
@@ -6,7 +7,7 @@ const {Stage} = require('./stage');
 const {parseNote,setName}=require('./notation');
 const {decorate,viewSettings}=require('./appearance');
 
-const stale=()=>Error('Предпросмотр устарел или блок не удалось определить. Откройте заметку заново и выберите нужную цифровку.');
+const stale=()=>Error(t('Предпросмотр устарел или блок не удалось определить. Откройте заметку заново и выберите нужную цифровку.','The preview is out of date or the chart could not be identified. Reopen the note and select the chart again.'));
 const normalized=text=>text.replace(/\r\n?/g,'\n');
 function renders(block,source){
   return block?.language==='stagecharts' && (block.source===source || block.source+'\n'===source);
@@ -31,19 +32,19 @@ module.exports = class Stagecharts extends Plugin {
       const line=editor?.file===file ? editor.editor?.getCursor()?.line : undefined;
       return this.launch(mode==='folder' || mode==='new-set'?file?.parent:file,mode,line);
     };
-    this.addRibbonIcon('music','Цифровки · Открыть на сцене',()=>current());
-    this.addCommand({id:'open',name:'Открыть песню или сет-лист',icon:'music',callback:()=>current()});
-    this.addCommand({id:'folder',name:'Играть папку по порядку',icon:'list-music',callback:()=>current('folder')});
-    this.addCommand({id:'new-set',name:'Создать сет-лист из папки',icon:'list-plus',callback:()=>current('new-set')});
-    this.addCommand({id:'edit',name:'Создать или изменить цифровку',icon:'pencil',callback:()=>current('edit')});
+    this.addRibbonIcon('music',t('Цифровки · Открыть на сцене','Stagecharts · Open on stage'),()=>current());
+    this.addCommand({id:'open',name:t('Открыть песню или сет-лист','Open song or setlist'),icon:'music',callback:()=>current()});
+    this.addCommand({id:'folder',name:t('Играть папку по порядку','Open folder in playing order'),icon:'list-music',callback:()=>current('folder')});
+    this.addCommand({id:'new-set',name:t('Создать сет-лист из папки','Create setlist from folder'),icon:'list-plus',callback:()=>current('new-set')});
+    this.addCommand({id:'edit',name:t('Создать или изменить цифровку','Create or edit chord chart'),icon:'pencil',callback:()=>current('edit')});
     this.registerEvent(this.app.workspace.on('file-menu',(menu,file)=>{
       const folder = Array.isArray(file.children);
       if (!folder && !isMarkdown(file)) return;
       menu.addItem(item=>item.setIcon(folder?'list-music':'music')
-        .setTitle(folder?'Цифровки · Играть папку':'Цифровки · Открыть на сцене')
+        .setTitle(folder?t('Цифровки · Играть папку','Stagecharts · Open folder in playing order'):t('Цифровки · Открыть на сцене','Stagecharts · Open on stage'))
         .onClick(()=>this.launch(file,folder?'folder':'open')));
       if(folder) menu.addItem(item=>item.setIcon('list-plus')
-        .setTitle('Цифровки · Создать сет-лист из папки')
+        .setTitle(t('Цифровки · Создать сет-лист из папки','Stagecharts · Create setlist from folder'))
         .onClick(()=>this.launch(file,'new-set')));
     }));
     // Reading view can launch a legacy chart or a named set even if Ribbon is hidden.
@@ -74,7 +75,7 @@ module.exports = class Stagecharts extends Plugin {
       b.className='stc-launch';
       const sym=el.ownerDocument.createElement('span');
       setIcon(sym,chart?'music':'list-music');
-      b.append(sym,chart?'На сцену':'Играть сет');
+      b.append(sym,chart?t('На сцену','Open on stage'):t('Играть сет','Open setlist'));
       b.onclick=event=>{
         event.preventDefault();
         event.stopPropagation();
@@ -118,7 +119,7 @@ module.exports = class Stagecharts extends Plugin {
         ctx.addChild(child);
         this.inlineCharts.add(paint);
       }
-      for (const [icon,label,mode] of [['play','На сцену','single'],['pencil','Изменить','edit']]){
+      for (const [icon,label,mode] of [['play',t('На сцену','Open on stage'),'single'],['pencil',t('Изменить','Edit'),'edit']]){
         const b=el.ownerDocument.createElement('button');
         b.type='button'; b.className='stc-button';
         const sym=el.ownerDocument.createElement('span');
@@ -133,7 +134,7 @@ module.exports = class Stagecharts extends Plugin {
   }
   async launch(file,mode='open',line,origin,initial){
     if (this.active || this.stopped) return;
-    if (!file) return new Notice('Откройте заметку с песней или треклистом. Папку можно запустить через её меню.');
+    if (!file) return new Notice(t('Откройте заметку с песней или треклистом. Папку можно запустить через её меню.','Open a song or setlist note first. You can also launch a folder from its context menu.'));
     const request=++this.request;
     let stage;
     try {
@@ -169,14 +170,14 @@ module.exports = class Stagecharts extends Plugin {
         stage.shutdown();
         this.active=null;
       }
-      new Notice('Цифровки · '+error.message,6500);
+      new Notice(t('Цифровки · ','Stagecharts · ')+error.message,6500);
     }
   }
   persist(){
     for (const refresh of this.inlineCharts) refresh();
     const snapshot=JSON.parse(JSON.stringify(this.data));
     this.jobs=this.jobs.then(()=>this.saveData(snapshot)).catch(()=>{
-      new Notice('Не удалось сохранить настройки «Цифровок». Заметки не затронуты.');
+      new Notice(t('Не удалось сохранить настройки «Цифровок». Заметки не затронуты.','Stagecharts could not save your settings. Your notes are unchanged.'));
     });
   }
   onunload(){

@@ -1,4 +1,5 @@
 'use strict';
+const {t}=require('./i18n');
 
 const {groups,groupFor,swatches,tint,groupColor,chooseColor}=require('./appearance');
 const {setIcon}=require('obsidian');
@@ -37,7 +38,7 @@ function colorGrid(body,set){
 function palettePanel(panel,{prefs,titles,preview}){
   const heading=panel.querySelector('.stc-panel-h');
   const top=panel.querySelector('.stc-panel-top');
-  const back=control(top,'color-back','Назад к списку частей',()=>list(true));
+  const back=control(top,'color-back',t('Назад к списку частей','Back to sections'),()=>list(true));
   setIcon(back,'chevron-left');
   top.prepend(back);
   const body=element(panel,'div','options-body');
@@ -50,12 +51,12 @@ function palettePanel(panel,{prefs,titles,preview}){
   }
   function list(restore=false){
     back.hidden=true;
-    heading.textContent='Цвета частей';
+    heading.textContent=t('Цвета частей','Section colors');
     body.replaceChildren();
-    element(body,'div','color-copy','Цвет определяется по названию части во всех песнях. Например, «Куплет 2» и «Verse» получат один цвет.');
+    element(body,'div','color-copy',t('Цвет определяется по названию части во всех песнях. Например, «Куплет 2» и «Verse» получат один цвет.','Colors apply to all songs. For example, Verse and Verse 2 share a color.'));
     for (const item of types.values()){
       const color=groupColor(prefs,item);
-      const b=control(body,'color-row','Выбрать цвет · '+item.label,()=>{scroll=body.scrollTop;picker(item);});
+      const b=control(body,'color-row',t('Выбрать цвет · ','Choose color · ')+item.label,()=>{scroll=body.scrollTop;picker(item);});
       tint(b,color);
       element(b,'span','color-label',item.label);
       element(b,'span','color-name',swatches[color]);
@@ -65,15 +66,15 @@ function palettePanel(panel,{prefs,titles,preview}){
   }
   function picker(item){
     back.hidden=false;
-    heading.textContent='Цвет части';
+    heading.textContent=t('Цвет части','Section color');
     body.replaceChildren();
     const sample=element(body,'div','color-sample');
     element(sample,'div','color-part',item.label);
     const measures=element(sample,'div','color-bars');
     for(const text of ['Em','C','G','D/F♯']) element(measures,'span','color-chord',text);
-    element(body,'div','color-copy','Для всех песен');
+    element(body,'div','color-copy',t('Для всех песен','Applies to all songs'));
     const selectColor=colorGrid(body,set);
-    const label='Вернуть стандартный цвет';
+    const label=t('Вернуть стандартный цвет','Restore default color');
     const reset=control(body,'reset-color',label,()=>set(null));
     reset.textContent=label;
     function draw(){

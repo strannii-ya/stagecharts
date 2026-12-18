@@ -1,11 +1,15 @@
 'use strict';
+const {t}=require('./i18n');
 
 // Parsing a chart must never convert the surrounding Markdown into our own format.
 // Keep the immutable edit locations separate from anything the UI can modify.
 const snapshots = new WeakMap();
-const stale = () => new Error('Заметка изменилась. Откройте её заново перед сохранением.');
-const unsafe = () => new Error('Не удалось безопасно определить границы цифровки. Проверьте разметку заметки.');
-const keyError = () => new Error('Не удалось безопасно изменить тональность. Проверьте key и stagecharts-key в свойствах заметки (Properties).');
+const stale = () => new Error(t('Заметка изменилась. Откройте её заново перед сохранением.',
+  'The note has changed. Reopen it before saving.'));
+const unsafe = () => new Error(t('Не удалось безопасно определить границы цифровки. Проверьте разметку заметки.',
+  'Could not identify the chart boundaries. Check the Markdown formatting in the note.'));
+const keyError = () => new Error(t('Не удалось безопасно изменить тональность. Проверьте key и stagecharts-key в свойствах заметки (Properties).',
+  'Could not change the key safely. Check the key and stagecharts-key properties in the note.'));
 // Node tests can also use this file independently of the Obsidian host.
 let parseYaml;
 try { ({parseYaml} = require('obsidian')); }
@@ -242,7 +246,7 @@ function parseNote(text, basename = '') {
       const hints = new Set([info.key,...parts.map(p => explicitKey(p.value))].filter(Boolean));
       const hint = hints.size === 1 ? [...hints][0] : '';
       const key = blocks.length ? hint : header.key ?? hint;
-      const label = info.label || (blocks.length ? 'Вариант ' + (blocks.length+1) : 'Основная');
+      const label = info.label || (blocks.length ? t('Вариант ','Arrangement ') + (blocks.length+1) : t('Основная','Main'));
       blocks.push({label, explicitLabel:!!info.label, heading:info.heading, source, key,
         line, endLine:i, closed, unclosed, language});
       spans.push({parts, start:open.start+open.raw.length+open.eol.length, end, prefix,
@@ -250,7 +254,7 @@ function parseNote(text, basename = '') {
     }
     previous = '';
   }
-  const title = header.title || basename.replace(/^\d{1,3}[.)]?\s+(?=\S)/,'').trim() || mainHeading || 'Без названия';
+  const title = header.title || basename.replace(/^\d{1,3}[.)]?\s+(?=\S)/,'').trim() || mainHeading || t('Без названия','Untitled');
   const key = header.key ?? blocks[0]?.key ?? '';
   const note = {title, key, blocks, links, listRows,
     isSetList:!blocks.length && (setProperty(header.stagecharts) || setName(basename))};
@@ -289,7 +293,8 @@ function replaceBlock(originalText, parsedNote, index, newSource, newKey) {
   if (spans[index] && source === spans[index].source && nextKey === key) return originalText;
   if (spans[index]?.unclosed) {
     const {line,fence} = spans[index];
-    throw new Error(`Блок цифровки в строке ${line + 1} не закрыт. Добавьте строку ${fence} в конце цифровки.`);
+    throw new Error(t(`Блок цифровки в строке ${line + 1} не закрыт. Добавьте строку ${fence} в конце цифровки.`,
+      `The chart starting on line ${line + 1} is missing its closing code fence. Add ${fence} on its own line after the chart.`));
   }
   if (header.invalid || /^[ \t]*(?:\x60{3,}|~{3,})/m.test(source)) throw unsafe();
   let text;

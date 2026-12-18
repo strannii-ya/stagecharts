@@ -6,7 +6,7 @@ import sys
 import zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = json.loads((HERE / "manifest.json").read_text(encoding="utf8"))["version"]
+VERSION = json.loads((HERE.parent / "manifest.json").read_text(encoding="utf8"))["version"]
 BUILD = HERE / "build"
 NAME = "Stagecharts-Obsidian-" + VERSION
 OUTPUT = pathlib.Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else BUILD
@@ -15,7 +15,14 @@ OUTPUT.mkdir(parents=True, exist_ok=True)
 bundle = OUTPUT / (NAME + ".zip")
 files = {f"stagecharts/{file}": BUILD / "stagecharts" / file
          for file in ("manifest.json", "main.js", "styles.css")}
-files["Установка.md"] = HERE / "README.md"
+# Keep the guide's relative links intact, including the localized instructions.
+for asset in ("README.md", "obsidian/README.md", "docs/web-app.ru.md",
+              "docs/community-listing.md", "docs/examples/Neon-Ferry.md",
+              "docs/examples/Breakwater.md", "docs/examples/Harbor-Set.md",
+              "docs/images/neon-ferry-text.png", "docs/images/neon-ferry-stage.png",
+              "docs/images/neon-ferry-bars.png", "docs/images/neon-ferry-expanded.png",
+              "docs/images/key-and-appearance.png"):
+    files[asset] = HERE.parent / asset
 for example in ("Пример 1.md", "Пример 2.md", "Сет-лист.md"):
     files["Примеры/" + example] = HERE / "examples" / example
 with zipfile.ZipFile(bundle, "w") as archive:

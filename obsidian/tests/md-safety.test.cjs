@@ -35,7 +35,10 @@ test('D3: validate both YAML documents using the host parser, reject unrelated c
     return {Key:updated?'F#m':'D',tags:['live',updated && mode==='changed'?'different':'show']};
   }
   const src = fs.readFileSync(require.resolve('../notation'),'utf8');
-  new Function('module','require',src)(mod,id => { assert.equal(id,'obsidian'); return {parseYaml}; });
+  new Function('module','require',src)(mod,id => {
+    if(id==='./i18n') return require('../i18n');
+    assert.equal(id,'obsidian'); return {parseYaml};
+  });
   const note = mod.exports.parseNote(raw);
   const save = () => mod.exports.replaceBlock(raw,note,0,'D','F#m');
   assert.equal(save(),expected);

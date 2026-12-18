@@ -1,9 +1,11 @@
 'use strict';
 const {parseNote,replaceBlock,isDefaultName,setProperty,setName} = require('./notation');
+const {t}=require('./i18n');
 const collator = new Intl.Collator('ru', {numeric:true,sensitivity:'base'});
 const canonical = value => String(value || '').normalize('NFC').toLowerCase().trim();
 const isMarkdown = file => file && file.extension?.toLowerCase() === 'md';
-const conflict = () => new Error('Заметка изменилась. Скопируйте правки из «Текста» и откройте цифровку заново.');
+const conflict = () => new Error(t('Заметка изменилась. Скопируйте правки из «Текста» и откройте цифровку заново.',
+  'The note has changed. Copy your edits from the Text tab and reopen the chart.'));
 function sourceEditor(app,file){
   for (const leaf of app.workspace.getLeavesOfType('markdown')) {
     const view = leaf.view;
@@ -12,8 +14,8 @@ function sourceEditor(app,file){
   return null;
 }
 async function readSong(app,file){
-  if (!isMarkdown(file)) throw Error('Нужна заметка Markdown.');
-  if (file.stat?.size > 2*1024*1024) throw Error('Заметка больше 2 МБ.');
+  if (!isMarkdown(file)) throw Error(t('Нужна заметка Markdown.','Select a Markdown note.'));
+  if (file.stat?.size > 2*1024*1024) throw Error(t('Заметка больше 2 МБ.','The note exceeds the 2 MB limit.'));
   const disk = await app.vault.read(file);
   const editor = sourceEditor(app,file);
   const text = editor ? editor.getValue() : disk;
@@ -75,12 +77,15 @@ function arrangement(note,index){
 }
 function trackError(track){
   const {song:{note},block,heading}=track;
-  if(note.isSetList) return 'Ссылка ведёт на другой сет-лист. Укажите песню.';
-  if(block<0) return 'Вариант «'+heading+'» не найден или заголовок повторяется. Проверьте ссылку в сет-листе.';
+  if(note.isSetList) return t('Ссылка ведёт на другой сет-лист. Укажите песню.',
+    'This link points to another setlist. Link to a song instead.');
+  if(block<0) return t('Вариант «'+heading+'» не найден или заголовок повторяется. Проверьте ссылку в сет-листе.',
+    'The heading “'+heading+'” is missing or appears more than once. Check the setlist link.');
   const b=note.blocks[block];
-  if(!b) return 'В заметке нет блока с аккордами.';
-  if(b.unclosed) return 'Блок в строке '+(b.line+1)+' не закрыт. Добавьте закрывающую строку в заметке.';
-  return b.source.trim()?'':'Вариант «'+b.label+'» пуст.';
+  if(!b) return t('В заметке нет блока с аккордами.','This note has no chord chart.');
+  if(b.unclosed) return t('Блок в строке '+(b.line+1)+' не закрыт. Добавьте закрывающую строку в заметке.',
+    'The chart starting on line '+(b.line+1)+' is missing its closing code fence. Add it in the note.');
+  return b.source.trim()?'':t('Вариант «'+b.label+'» пуст.','The arrangement “'+b.label+'” is empty.');
 }
 function entry(song,link={},line){
   const block=choice(song.note,link.heading,line);
@@ -181,9 +186,10 @@ async function loadSet(app,target,mode='open',line){
   const isFolder=Array.isArray(target.children);
   const source=isFolder ? null : await readSong(app,target);
   const meta={target,mode,line,id:(isFolder?'folder:':'note:')+target.path,
-    title:isFolder ? target.name||'Все песни' : source.title};
+    title:isFolder ? target.name||t('Все песни','All songs') : source.title};
   if(mode==='edit' && source?.note.isSetList)
-    throw Error('Это сет-лист. Откройте его на сцене и выберите «Сет-лист» внизу для правки списка.');
+    throw Error(t('Это сет-лист. Откройте его на сцене и выберите «Сет-лист» внизу для правки списка.',
+      'This is a setlist. To edit it, open it in stage view and select Setlist at the bottom.'));
   const editBlock=mode==='edit' && source && atLine(source.note,line)>=0;
   if((mode==='folder' || mode==='open' || mode==='single' || editBlock) && (isFolder || source.note.blocks.length)){
     const selected=await defaultSet(app,isFolder?target:target.parent,source,mode,line);
@@ -195,7 +201,9 @@ async function loadSet(app,target,mode='open',line){
   }
   const items=isFolder ? folderFiles(target).map(file=>({file})) : playlistItems(app,source);
   const tracks=await loadTracks(app,items,isFolder);
-  if(!tracks.length && mode!=='new-set') throw Error(isFolder?'В этой папке нет заметок с цифровками.':'Добавьте в сет-лист ссылки на песни, каждую с новой строки.');
+  if(!tracks.length && mode!=='new-set') throw Error(isFolder
+    ?t('В этой папке нет заметок с цифровками.','This folder has no chord charts.')
+    :t('Добавьте в сет-лист ссылки на песни, каждую с новой строки.','Add links to songs in your setlist, one per line.'));
   return {...meta,kind:isFolder?'folder':'set',tracks,source};
 }
 async function loadTracks(app,items,isFolder,current){
@@ -204,14 +212,17 @@ async function loadTracks(app,items,isFolder,current){
   // Preload for stage use. Preserve order and repeated links, including missing songs.
   for(let i=0;i<items.length;i+=batchSize){
     const batch=await Promise.all(items.slice(i,i+batchSize).map(async({link,file})=>{
-      if (!file) return {title:link.alias||link.target.split('/').pop(), error:'Ссылка не найдена. Проверьте путь и загрузку файла.'};
+      if (!file) return {title:link.alias||link.target.split('/').pop(),
+        error:t('Ссылка не найдена. Проверьте путь и загрузку файла.',
+          'Song not found. Check the file path and make sure the note is available on this device.')};
       try {
         if (!cache.has(file.path)) cache.set(file.path,readSong(app,file));
         const song=await cache.get(file.path);
         const track=entry(song,link);
         return isFolder && track.error ? null : track;
       } catch(error) {
-        return isFolder ? null : {title:link?.alias||file.basename,error:'Не удалось открыть заметку. '+error.message};
+        return isFolder ? null : {title:link?.alias||file.basename,
+          error:t('Не удалось открыть заметку. ','Could not open the note. ')+error.message};
       }
     }));
     tracks.push(...batch.filter(Boolean));
@@ -227,7 +238,7 @@ function updateEditor(editor,oldText,next){
 }
 async function saveSong(app,song,block,source,key){
   const {text,note}=song;
-  if(note.isSetList) throw Error('Выберите заметку с песней. Это сет-лист.');
+  if(note.isSetList) throw Error(t('Выберите заметку с песней. Это сет-лист.','This is a setlist. Choose a song note.'));
   const next=replaceBlock(text,note,block,source,block===0?key:note.key);
   await saveNote(app,song,next);
 }

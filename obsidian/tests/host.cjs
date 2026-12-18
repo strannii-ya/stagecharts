@@ -110,14 +110,16 @@ class App {
 }
 class MarkdownRenderChild extends Component {constructor(el){super();this.containerEl=el}}
 const obsidian={Plugin,Modal,Notice,Scope,MarkdownRenderChild,MarkdownView,PluginSettingTab,Component,TFile,TFolder,Platform:{isMobile:true,isIosApp:true,isDesktop:false},setIcon:(el,icon)=>el.dataset.icon=icon,setTooltip:(el,t)=>el.title=t,normalizePath:s=>path.normalize(s)};
-function loadPlugin(customDir){
+obsidian.getLanguage=()=>'ru';
+function loadPlugin(customDir,language='ru'){
   const dir=customDir||path.resolve(__dirname,'../build/stagecharts');
   const source=fs.readFileSync(path.join(dir,'main.js'),'utf8');
   const manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));
   const mod={exports:{}};
+  const api={...obsidian,...(typeof language==='string'?{getLanguage:()=>language}:language)};
   new Function('module','require','exports',source)(mod,id=>{
     if(id!=='obsidian')throw new Error('Unexpected dependency '+id);
-    return obsidian;
+    return api;
   },mod.exports);
   const PluginClass=mod.exports.default||mod.exports;
   return new PluginClass(new App(),manifest);
