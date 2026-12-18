@@ -272,12 +272,15 @@ test('single song and set keep the full-screen toggle in the last slot of the sa
     assert.equal(footer().lastElementChild,btn('Скрыть управление'));
     await click('Скрыть управление');
     assert.equal(footer().lastElementChild,btn('Показать управление'));
+    assert.equal(footer().children.length,1);
     assert.equal(find('.stc-reader').scrollTop,85);
     assert(!find('.stc-header .stc-maximize'));
     assert(!find('.sc-title').hasAttribute('role'));
     if (kind==='set'){
-      await click('Следующая песня');
+      modals.at(-1).scope.key('ArrowRight');
+      assert.equal(find('.stc-header .stc-counter').textContent,'2/2');
       assert.equal(footer().lastElementChild,btn('Показать управление'));
+      assert.equal(footer().children.length,1);
     }
     await click('Показать управление');
     assert.equal(footer().lastElementChild,btn('Скрыть управление'));

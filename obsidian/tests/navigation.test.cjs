@@ -118,8 +118,46 @@ test('page step uses 50–100% of the current viewport and persists independentl
   assert.equal(plugin.app.vault.writes.length,0);
   plugin.unload();
   await open(true,data);await click('Скрыть управление');
-  await click('Следующая песня');
+  stage().scope.key('ArrowRight');assert.equal(stage().idx,1);
   tap(screen(),600);settle();assert.equal(reader().scrollTop,438);
+});
+
+test('the full-screen navigation bar is opt-in and persists independently of layout settings',async()=>{
+  const label='Навигация в полном экране';
+  const plugin=await open(true,{theme:'contrast',fullScreenNav:'true'});
+  const next=()=>find('.stc-footer .stc-next');
+  assert.equal(next().textContent,'Далее · Two');
+  await click('Скрыть управление');
+  assert.equal(next(),null);
+  await click('Показать управление');await click('Тональность и вид');
+  assert.equal(btn(label).getAttribute('role'),'switch');
+  assert.equal(btn(label).getAttribute('aria-checked'),'false');
+  await click(label);await click('Вернуть стандартный вид');
+  assert.equal(btn(label).getAttribute('aria-checked'),'true');
+  assert.equal(plugin.saved.length,1);
+  await click('Готово');await plugin.jobs;
+  const saved=plugin.saved.at(-1);
+  assert.equal(saved.fullScreenNav,true);
+  await click('Скрыть управление');
+  assert.equal(next().textContent,'Далее · Two');
+  assert(btn('Предыдущая песня').disabled);
+  await click('Следующая песня');
+  assert.equal(next().textContent,'Конец сета');
+  assert(btn('Следующая песня').disabled);
+  await click('Предыдущая песня');
+  assert.equal(next().textContent,'Далее · Two');
+  plugin.unload();
+  const reopened=await open(true,saved);
+  await click('Скрыть управление');
+  assert.equal(next().textContent,'Далее · Two');
+  await click('Показать управление');await click('Тональность и вид');
+  assert.equal(btn(label).getAttribute('aria-checked'),'true');
+  await click(label);await click('Готово');await reopened.jobs;
+  assert.equal(reopened.saved.at(-1).fullScreenNav,false);
+  assert.equal(next().textContent,'Далее · Two');
+  await click('Скрыть управление');
+  assert.equal(next(),null);
+  assert.equal(plugin.app.vault.writes.length+reopened.app.vault.writes.length,0);
 });
 
 test('invalid stored page steps clamp to limits or fall back to 80%',async()=>{
@@ -158,14 +196,17 @@ test('drags, cancelled touches, pinch, hold and manual scroll do not cause a pag
   settle();assert.equal(view.scrollTop,337);
 });
 
-test('swiping a set changes songs without paging, and queue and exit controls stay independent',async()=>{
-  await open(true);await click('Скрыть управление');
+for(const fullScreenNav of [false,true]) test('set swipes, taps and controls stay independent with full-screen navigation '+(fullScreenNav?'on':'off'),async()=>{
+  await open(true,{fullScreenNav});await click('Скрыть управление');
   tap(screen(),520,-112,7);
   assert.equal(stage().idx,1);
   const view=screen();
   mouse(view,520);settle();assert.equal(view.scrollTop,0);
   tap(view,520);settle();assert.equal(view.scrollTop,480);
-  tap(btn('Сет-лист'),709);await click('Сет-лист');
+  assert.equal(!!find('.stc-footer .stc-queue'),fullScreenNav);
+  assert.equal(!!find('.stc-focus-minimal'),!fullScreenNav);
+  const queue=btn(fullScreenNav?'Сет-лист':'Список песен · 2 из 2');
+  tap(queue,fullScreenNav?709:55);await click(queue);
   assert(find('.stc-setlist'));assert.equal(view.scrollTop,480);
   tap(view,160);settle();assert.equal(view.scrollTop,480);
   await click('Готово');tap(btn('Показать управление'),709);
@@ -207,7 +248,7 @@ test('wheel and touch scrolling interrupt an animation without snapping to its d
 });
 
 test('changing songs stops an in-flight turn without moving either reader again',async()=>{
-  await open(true);await click('Скрыть управление');
+  await open(true,{fullScreenNav:true});await click('Скрыть управление');
   const old=screen();
   tap(old,600);frame();frame(150);
   const position=old.scrollTop;

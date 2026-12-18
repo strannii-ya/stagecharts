@@ -60,7 +60,7 @@ test('a short set-list alias keeps the original artist and a full alias never du
     ['Duo — Song']
   ]);
   await click('Скрыть управление');check('Duo','Short');
-  await click('Следующая песня');check('Duo','Encore');
+  modal().scope.key('ArrowRight');check('Duo','Encore');
 });
 
 test('separate artist and title fields work in focus mode with or without a repeated artist prefix',async t=>{
@@ -76,7 +76,7 @@ test('focus moves the counter to the header and counts repeated set-list entries
   await open(t,[['Set','1. [[Song]]\n2. [[Other]]\n3. [[Song]]'],['Song'],['Other']]);
   counters(null,'1 / 3');
   await click('Скрыть управление');counters('1/3');
-  await click('Следующая песня');counters('2/3');
+  await click('Список песен · 1 из 3');await click('Other');counters('2/3');
   modal().scope.key('ArrowRight');counters('3/3');
   await click('Показать управление');counters(null,'3 / 3');
 });
@@ -86,18 +86,26 @@ test('the only song in a folder still shows its position in focus mode',async t=
   await click('Скрыть управление');counters('1/1');
 });
 
-test('a late folder scan updates the focus counter without resetting the reader',async t=>{
+for(const nav of [false,true]) test('a late folder scan preserves the reader with full-screen navigation '+(nav?'on':'off'),async t=>{
   let release;
   await open(t,[['02 Song'],['01 First'],['03 Last']],(vault,[,first])=>{
     const read=vault.read.bind(vault);
     vault.read=file=>file===first?new Promise(resolve=>{release=()=>resolve(read(file));}):read(file);
   });
+  if(nav){
+    await click('Тональность и вид');await click('Навигация в полном экране');await click('Готово');
+  }
   await click('Скрыть управление');counters('1/1');
+  const next=()=>modal().contentEl.querySelector('.stc-footer .stc-next');
+  assert.equal(next(),null);
   const view=modal().view;view.scrollTop=135;
   release();await tick();
   counters('2/3');
+  assert.equal(next()?.textContent,nav?'Далее · Last':undefined);
   assert.equal(modal().view,view);assert.equal(view.scrollTop,135);
   view.dispatchEvent({type:'touchstart',touches:[{clientX:240,clientY:100}]});
   view.dispatchEvent({type:'touchend',touches:[],changedTouches:[{clientX:60,clientY:100}]});
   counters('3/3');
+  assert.equal(next()?.textContent,nav?'Конец папки':undefined);
+  if(nav){await click('Предыдущая песня');counters('2/3');}
 });

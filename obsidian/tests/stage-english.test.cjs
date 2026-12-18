@@ -29,6 +29,7 @@ test('English key and appearance settings include the preview, controls and scre
   assert.match(panel.textContent,/Original key Em · 0 semitones/);
   assert.match(panel.textContent,/Bars per row/);
   assert.match(panel.textContent,/Chord font/);
+  assert.equal(btn('Full-screen navigation').getAttribute('aria-checked'),'false');
   assert.doesNotMatch(panel.textContent,/[а-яё]/i);
   for (const control of panel.querySelectorAll('button,input,select')){
     assert.doesNotMatch(control.getAttribute('aria-label')||'',/[а-яё]/i);
@@ -74,7 +75,7 @@ test('English stage and setlist controls preserve authored titles, artist, cue a
   assert.equal(get('.stc-next').textContent,'Next · Финал');
   await click('Choose arrangement');
   assert.equal(get('.stc-panel-h').textContent,'Arrangements in this note');
-  await press('Соло','Full screen','Song list · 1 of 2');
+  await press('Соло','Key and appearance','Full-screen navigation','Done','Full screen','Song list · 1 of 2');
   assert.equal(get('.stc-panel-h').textContent,'Setlist');
   assert.equal(get('.stc-playlist-select').options[0].textContent,'All songs in folder');
   assert.equal(get('.stc-set-action'),null);

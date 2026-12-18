@@ -194,7 +194,7 @@ Use an earlier section name after `as`. Separate a range or cue from that name w
 
 ## Read on stage
 
-Select **Open on stage** or open a setlist. At the bottom you'll see where you are in the set and which song comes next. Tap **Full screen** in the bottom right to hide the editing controls. The song title, artist and position in the set stay visible. Tap the same icon or press Esc to bring the controls back.
+Select **Open on stage** or open a setlist. The bottom bar shows your place in the set and the next song. Tap **Full screen** in the bottom right to hide the bar and editing controls. Tap the counter at the top to jump to another song. Tap the same full-screen icon or press Esc to bring the controls back.
 
 By default, each tap scrolls by 80% of the screen height. Part of the previous page stays in view so you can keep your place. Adjust **Page turn distance** in [Key and appearance](#key-and-appearance).
 
@@ -235,10 +235,11 @@ Outside a setlist, a song has a separate transposition that applies whether you 
 | Color sections, Section colors | Turn coloring off for a monochrome chart. Otherwise, assign one of eight colors or **No color** to each recognized section type across songs. You can restore a type's default color. |
 | Theme | Auto follows Obsidian. Choose Light, Dark or **Contrast** to keep a fixed theme. Contrast uses a pure black background (`#000000`). Turn off **Color sections** for white chords on black. |
 | Page turn distance | Choose how far each tap scrolls, from 50% to 100% of the reading area. |
+| Full-screen navigation | Turn this on to keep the arrows and next song title at the bottom in full screen. Off by default. |
 
 Numbered verses share a color. Stagecharts also recognizes intros, pre-choruses, choruses, bridges, interludes, solos, breaks, outros and sections labeled A through D. Unrecognized headings stay neutral.
 
-**Restore default layout** resets sizes, font, spacing, lines, coloring and bar layout. It keeps your palette, theme, repeat view, page turn distance and transpositions. **Open note** takes you to the source file.
+**Restore default layout** resets sizes, font, spacing, lines, coloring and bar layout. It keeps your palette, theme, repeat view, page turn distance, full-screen navigation and transpositions. **Open note** takes you to the source file.
 
 ## Setlists
 

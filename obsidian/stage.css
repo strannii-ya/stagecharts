@@ -133,16 +133,18 @@
 .stc-root .stc-focus .stc-header {padding-block:1px; border-color:transparent; padding-left:12px}
 .stc-root .stc-focus .stc-footer {border-color:transparent}
 .stc-root .stc-footer button.stc-maximize {margin-left:auto;width:42px}
-/* Let the single-song scroll surface reach the bottom edge. Keep only the
+/* Without the navigation bar, let the chart reach the bottom edge. Keep the
    exit control above the home indicator, never a full-width fixed footer. */
-.stc-root .stc-stage.stc-focus-single {position:relative; margin-bottom:calc(0px - var(--sb))}
-.stc-root .stc-focus-single .stc-footer {
+.stc-root .stc-stage.stc-focus-minimal {position:relative; margin-bottom:calc(0px - var(--sb))}
+.stc-root .stc-focus-minimal .stc-footer {
   position:absolute; bottom:var(--sb); right:max(6px,calc((100% - 1150px)/2));
   width:auto; padding-inline:0; pointer-events:none; border:0; background:none; box-shadow:none;
 }
-.stc-root .stc-focus-single .stc-score {padding-bottom:calc(64px + var(--sb))}
-.stc-root .stc-focus-single .stc-footer button.stc-maximize {
-  pointer-events:auto; background:var(--panel); box-shadow:0 1px 5px rgb(0 0 0 / .13);
+.stc-root .stc-focus-minimal .stc-score {padding-bottom:calc(50px + var(--sb))}
+.stc-root .stc-focus-minimal .stc-footer button.stc-maximize {
+  /* Leave the 42px tap target in place without covering the chart with a tile. */
+  pointer-events:auto; align-items:flex-end; justify-content:flex-end;
+  padding:0 4px 4px 0; color:var(--muted); background:transparent;
 }
 .stc-root .sc-score .sc-heading :is(.sc-title,.sc-repeat) {font-size:var(--sc-title-size,14px)}
 .stc-root .sc-score .sc-cue {font-size:var(--sc-text-size,14px)}

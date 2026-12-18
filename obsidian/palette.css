@@ -105,12 +105,12 @@
 }
 .stc-root .stc-colors .stc-panel-h {margin-right:auto}
 .stc-root button.stc-color-back {margin-left:-10px;color:var(--accent)}
-.stc-root button.stc-color-switch {
+.stc-root button.stc-switch {
   width:48px; height:30px; min-height:30px; border-radius:20px;
   background:var(--muted); padding:3px; justify-content:flex-start;
 }
-.stc-root button.stc-color-switch::before {content:"";width:24px;height:24px;background:var(--panel);border-radius:50%}
-.stc-root button.stc-color-switch[aria-checked=true] {justify-content:flex-end; background:var(--accent)}
+.stc-root button.stc-switch::before {content:"";width:24px;height:24px;background:var(--panel);border-radius:50%}
+.stc-root button.stc-switch[aria-checked=true] {justify-content:flex-end; background:var(--accent)}
 .stc-root .stc-color-copy {font-size:14px; color:var(--muted); margin:12px 0; line-height:1.35}
 .stc-root button.stc-color-row,.stc-root button.stc-color-tile,.stc-root .stc-color-sample {
   color:var(--tone,var(--ink)); background:var(--paper);
@@ -148,8 +148,8 @@
   .stc-root .stc-colors button.stc-color-tile:hover:enabled {
     background:var(--bg); color:var(--tone,var(--ink)); border-color:currentColor;
   }
-  .stc-root .stc-panel button.stc-color-switch:hover:enabled {background:var(--muted)}
-  .stc-root .stc-panel button.stc-color-switch[aria-checked=true]:hover:enabled {background:var(--accent)}
+  .stc-root .stc-panel button.stc-switch:hover:enabled {background:var(--muted)}
+  .stc-root .stc-panel button.stc-switch[aria-checked=true]:hover:enabled {background:var(--accent)}
   .stc-root .sc-score .sc-title[role="button"]:hover {text-decoration:underline;text-underline-offset:3px}
 }
 @media(max-width:365px){

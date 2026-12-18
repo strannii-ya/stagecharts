@@ -107,13 +107,13 @@ class Stage extends Modal {
     super(plugin.app);
     this.plugin=plugin;
     this.set=set;
-    this.fromSong=set.kind==='single' || !!set.fromSong;
     this.initialList=set.kind==='set'?set.target:null;
     this.idx=set.startIndex??0;
     this.root=this.contentEl;
     const d=plugin.data;
     Object.assign(this,viewSettings(d));
     this.pageStep=pageStep(d.pageStep);
+    this.fullScreenNav=d.fullScreenNav===true;
     this.suppressClickUntil=0;
     this.pageFrame=null;
     this.theme=d.theme;
@@ -157,7 +157,7 @@ class Stage extends Modal {
     this.set.tracks=tracks;
     // Leave the active arrangement, reader position and any open dialog intact.
     if(this.focusMode) this.updateHeaderCounter();
-    else if(!this.editing) this.drawFooter();
+    if(!this.editing && (!this.focusMode || this.fullScreenNav)) this.drawFooter();
   }
   async keepAwake(){
     const doc=this.contentEl.ownerDocument;
@@ -365,8 +365,8 @@ class Stage extends Modal {
   }
   drawFooter(){
     const footer=this.footer, n=this.set.tracks.length;
-    const minimal=this.focusMode && (this.fromSong || n===1);
-    this.main.classList.toggle('stc-focus-single',minimal);
+    const minimal=this.focusMode && (!this.fullScreenNav || n<=1);
+    this.main.classList.toggle('stc-focus-minimal',minimal);
     footer.replaceChildren();
     if (!minimal && n>1){
       button(footer,t('Предыдущая песня','Previous song'),'chevron-left',()=>this.go(-1),'step').disabled=!this.idx;
@@ -551,7 +551,7 @@ class Stage extends Modal {
   options(){
     const original=this.block?.key||'';
     const panel=this.sheet(t('Тональность и вид','Key and appearance'),'options',()=>{
-      Object.assign(this.plugin.data,this.appearance,{pageStep:this.pageStep});
+      Object.assign(this.plugin.data,this.appearance,{pageStep:this.pageStep,fullScreenNav:this.fullScreenNav});
       this.plugin.persist();
       this.render(this.view.scrollTop);
     });
@@ -644,26 +644,30 @@ class Stage extends Modal {
         decorate:score=>decorate(score,prefs)});
     };
     showSpacing();
-    const colorRow=add(body,'label','option');
-    const label=t('Раскраска частей','Color sections');
-    const caption=add(colorRow,'span','option-label',label);
-    add(caption,'span','sample',t('По названию во всех песнях','By name across all songs'));
-    const toggle=control(colorRow,'color-switch',label,()=>{
-      this.colorsEnabled=!this.colorsEnabled;
-      showColors();
+    const switchRow=(field,label,hint,change)=>{
+      const row=add(body,'label','option');
+      const caption=add(row,'span','option-label',label);
+      add(caption,'span','sample',hint);
+      const toggle=control(row,'switch',label,()=>{
+        this[field]=!this[field];
+        refresh();
+        change?.();
+      });
+      toggle.setAttribute('role','switch');
+      const refresh=()=>toggle.setAttribute('aria-checked',String(this[field]));
+      refresh();redraw.push(refresh);
+    };
+    switchRow('colorsEnabled',t('Раскраска частей','Color sections'),t('По названию во всех песнях','By name across all songs'),()=>{
+      showPalette();
       preview();
     });
-    toggle.setAttribute('role','switch');
     const palette=button(body,t('Цвета частей','Section colors'),'palette',()=>this.colors(),'open-colors',true);
     const samples=box(palette,'swatches');
     const palettePrefs={partColors:this.plugin.data.partColors};
     for(const group of groups.slice(0,5)) tint(add(samples,'span','swatch'),groupColor(palettePrefs,group));
     setIcon(add(palette,'span','color-icon'),'chevron-right');
-    const showColors=()=>{
-      toggle.setAttribute('aria-checked',String(this.colorsEnabled));
-      palette.hidden=!this.colorsEnabled;
-    };
-    showColors();
+    const showPalette=()=>{palette.hidden=!this.colorsEnabled;};
+    showPalette();redraw.push(showPalette);
     const segments=(caption,choices,get,change)=>{
       const row=box(body,'option');
       box(row,'option-label',caption);
@@ -688,11 +692,13 @@ class Stage extends Modal {
       this.pageStep=pageStep(Number(page.slider.value));
       showStep();
     };
+    switchRow('fullScreenNav',t('Навигация в полном экране','Full-screen navigation'),
+      t('Стрелки и название следующей песни','Show arrows and the next song title'));
     const resetView=button(body,t('Вернуть стандартный вид','Restore default layout'),'rotate-ccw',()=>{
       Object.assign(this,viewSettings());
       font.value=this.chordFont;
       slider.value=String(this.rowLineTransparency);
-      showAmount();showColors();
+      showAmount();
       for(const draw of redraw) draw();
       preview();
       sample.scrollIntoView({block:'nearest'});
