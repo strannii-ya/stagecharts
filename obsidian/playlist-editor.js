@@ -76,16 +76,46 @@ function mountPlaylistEditor(panel,{items,choices,onSave,onCancel,onPick,name,fo
   const alert=element(panel,'div','warning');
   alert.setAttribute('role','alert');
   const search=element(panel,'input','filter');
-  search.type='search';search.placeholder='Название или путь к заметке';
+  search.type='search';search.placeholder='Песня, исполнитель или путь';
   search.setAttribute('aria-label','Поиск песни');
   const list=element(panel,'div','entries');
   const add=control(panel,'source','Добавить песню',()=>{if(!drag && !busy) picker(true);});
   setIcon(add,'plus');element(add,'span','label','Добавить песню');
-  let busy=false,drag,scroll=0;
-  function dismiss(){
+  const fields=[...panel.children];
+  const shade=element(panel,'div','shade');
+  shade.hidden=true;
+  const dialog=element(shade,'div','panel');
+  dialog.classList.add('stc-playlist-confirm');
+  dialog.setAttribute('role','alertdialog');
+  dialog.setAttribute('aria-modal','true');
+  dialog.setAttribute('aria-label','Закрыть без сохранения?');
+  element(dialog,'strong','panel-h','Закрыть без сохранения?');
+  element(dialog,'p','hint','Изменения в сет-листе будут потеряны.');
+  const stay=control(dialog,'primary','Продолжить правку',resume);
+  stay.textContent='Продолжить правку';
+  control(dialog,'discard','Не сохранять',onCancel).textContent='Не сохранять';
+  shade.onclick=e=>{if(e.target===shade) resume();};
+  let busy=false,drag,scroll=0,previousFocus;
+  function resume(){
+    shade.hidden=true;
+    for(const field of fields) field.inert=false;
+    (panel.contains(previousFocus)?previousFocus:cancel).focus({preventScroll:true});
+  }
+  function dismiss(implicit=false){
     if(busy) return true;
+    if(!shade.hidden){resume();return true;}
     if(drag){drag();return true;}
     if(!search.hidden){picker(false);return true;}
+    // Escape or the backdrop may be accidental. Compare entry identity:
+    // repeated performances of a song may have different notes and aliases.
+    if(implicit && (filename?.value!==name || draft.length!==items.length ||
+      draft.some((item,i)=>item!==items[i]))){
+      previousFocus=panel.ownerDocument.activeElement;
+      for(const field of fields) field.inert=true;
+      shade.hidden=false;
+      stay.focus({preventScroll:true});
+      return true;
+    }
     return false;
   }
   async function run(action){
@@ -163,7 +193,7 @@ function mountPlaylistEditor(panel,{items,choices,onSave,onCancel,onPick,name,fo
     list.replaceChildren();list.scrollTop=0;
     alert.textContent='';
     const query=normalize(search.value.trim());
-    const results=choices.filter(c=>normalize(c.title+' '+c.path).includes(query));
+    const results=choices.filter(c=>normalize([c.title,c.artist,c.path].join(' ')).includes(query));
     if(!results.length) element(list,'div','hint','Совпадений нет');
     function show(start){
       for(const choice of results.slice(start,start+50)){

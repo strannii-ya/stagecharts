@@ -5,14 +5,11 @@ const path = require('node:path');
 const read = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
 const dir = path.resolve(process.argv[2] || path.join(__dirname, 'build'), 'stagecharts');
 const manifest = JSON.parse(read('manifest.json'));
-const js = ['fonts','appearance','palette','notation','songs','playlists','playlist-editor','parts','editor','stage','plugin'];
+const js = ['fonts','appearance','palette','notation','songs','transposition','playlists','playlist-editor','parts','editor','stage','plugin'];
 const core = [
   'const globalThis = {};',
   read('../score.js'),
-  read('../bars.js').replaceAll('window.scrollBy(0,', 'chart.scrollBy(0,')
-    .replace('tray.getBoundingClientRect().top - 12', 'chart.getBoundingClientRect().bottom - 12')
-    .replace('else if (r.top < 78) chart.scrollBy(0, r.top - 78);',
-      'else if (r.top < chart.getBoundingClientRect().top) chart.scrollBy(0, r.top - chart.getBoundingClientRect().top);'),
+  read('../bars.js'),
   'module.exports = globalThis;'
 ].join('\n');
 function wrap(name,code){

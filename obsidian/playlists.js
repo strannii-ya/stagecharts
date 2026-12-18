@@ -1,6 +1,6 @@
 'use strict';
 const {parseNote}=require('./notation');
-const {readSong,saveNote,linked,entry,defaultLists}=require('./songs');
+const {readSong,saveNote,linked,entry,defaultLists,playable}=require('./songs');
 
 const localPath=(folder,name)=>(folder.path==='/'?'':folder.path+'/')+name+'.md';
 const conflict=()=>Error('Сет-лист изменился. Откройте его заново перед сохранением.');
@@ -24,12 +24,14 @@ function newTarget(app,folder,value){
 function wiki(app,track,target){
   const {song,block}=track, {file,note}=song;
   let anchor='';
-  if(block>0){
-    const selected=note.blocks[block];
-    const match=[selected.heading,selected.label].find(heading=>
-      heading && !/[\[\]|\r\n]/.test(heading) && entry(song,{heading}).block===block);
-    if(!match) throw Error('Дайте варианту песни «'+file.basename+'» уникальный заголовок.');
-    anchor='#'+match;
+  if(note.blocks.length>1){
+    // Pin even the first named arrangement: a new one may be inserted above it.
+    // An unnamed arrangement can be linked only if it is the default on reopen.
+    const heading=note.blocks[block]?.heading;
+    if(heading && !/[\[\]#|\r\n]/.test(heading) && entry(song,{heading}).block===block)
+      anchor='#'+heading;
+    else if(heading || entry(song).block!==block)
+      throw Error('Дайте варианту песни «'+file.basename+'» уникальный заголовок без символов #, |, [ и ].');
   }
   // Short links within one folder, fully qualified paths elsewhere. Never
   // silently pick the other arrangement if two songs have the same basename.
@@ -37,7 +39,7 @@ function wiki(app,track,target){
   for(const ref of [name,file.path]){
     if(!/[\[\]#|\r\n]/.test(ref) && linked(app,{target:ref},target)===file) return '[['+ref+anchor+']]';
   }
-  throw Error('Не удалось однозначно сослаться на «'+file.basename+'». Проверьте имя файла.');
+  throw Error('Не удалось однозначно сослаться на «'+file.basename+'». Проверьте имя файла или добавьте ссылку вручную в Obsidian.');
 }
 function replaceRows(source,bodies){
   const {text,note:{listRows:rows}}=source;
@@ -60,7 +62,21 @@ function replaceRows(source,bodies){
 }
 
 function canEditList(set){
-  return set.kind==='set' && set.source.note.listRows.length===set.tracks.length;
+  if(set.kind!=='set') return false;
+  const {text,note:{listRows:rows}}=set.source;
+  if(!rows.length || rows.length!==set.tracks.length) return false;
+  // Row editing swaps the bodies inside fixed numbering slots. Section
+  // boundaries and nested notes have no unambiguous owner in that model.
+  const indent=rows[0].prefix.match(/^[ \t]*/)[0];
+  for(const [i,row] of rows.entries()){
+    if(row.links.length!==1 || row.prefix.match(/^[ \t]*/)[0]!==indent) return false;
+    if(i && text.slice(rows[i-1].end,row.start).trim()) return false;
+    // Removing the last row must not expose the body of a multiline comment.
+    if(/%%|<!--/.test(row.body) && parseNote(row.body+'\n[[next]]').listRows.length!==2) return false;
+  }
+  // The final song can have children too, even after a blank line.
+  const after=text.slice(rows.at(-1).end).replace(/^(?:[ \t]*[\r\n])+/, '');
+  return !/^[ \t]+\S/.test(after);
 }
 
 // The stage owns the current track objects. Aliases, repeated references, live
@@ -68,15 +84,15 @@ function canEditList(set){
 function playlistDraft(app,set){
   const existing=set.kind==='set'?set.source:null;
   const folder=set.kind==='folder'?set.target:set.target.parent;
-  if(existing && !canEditList(set)) throw invalid();
+  if(existing && !canEditList(set)) throw Error('Откройте список в Obsidian, чтобы сохранить разделы и пометки.');
   const rows=existing?.note.listRows;
   const originals=new Map(set.tracks.map((t,i)=>[t,rows?.[i]]));
   const initial=existing?set.tracks:set.tracks.flatMap(track=>{
     if(!track.song) return [];
     const {blocks}=track.song.note;
-    if(blocks[track.block]?.source.trim()) return [track];
-    const block=blocks.findIndex(b=>b.source.trim());
-    return block<0?[]:[{...track,block}];
+    if(playable(blocks[track.block])) return [track];
+    const fallback=entry(track.song);
+    return fallback.error?[]:[fallback];
   });
   const songs=new Map(set.tracks.filter(t=>t.song).map(t=>[t.song.file,t.song]));
   const choices=[];
@@ -84,19 +100,22 @@ function playlistDraft(app,set){
     if(file===existing?.file) continue;
     const meta=app.metadataCache.getFileCache?.(file);
     if(!songs.has(file) && meta?.sections && !meta.sections.some(s=>s.type==='code' || s.type==='callout' || s.type==='blockquote')) continue;
-    choices.push({file,title:songs.get(file)?.title || meta?.frontmatter?.title?.toString() || file.basename,path:file.path});
+    const song=songs.get(file), {title,artist}=meta?.frontmatter || {};
+    choices.push({file,path:file.path,title:song?.title || (typeof title==='string' && title) || file.basename,
+      artist:song?.note.artist || (typeof artist==='string'?artist:'')});
   }
   const collator=new Intl.Collator('ru',{numeric:true,sensitivity:'base'});
   choices.sort((a,b)=>Number(b.file.parent===folder)-Number(a.file.parent===folder) || collator.compare(a.title,b.title));
 
   async function onPick({file}){
     if(!songs.has(file)) songs.set(file,await readSong(app,file));
-    const song=songs.get(file), block=song.note.blocks.findIndex(b=>b.source.trim());
-    if(block<0) throw Error('В этой заметке нет цифровки. Выберите песню с аккордами.');
-    return {...entry(song),block};
+    const selected=entry(songs.get(file));
+    if(selected.error) throw Error(selected.error);
+    return selected;
   }
   async function save(items,name){
     if(!items.length) throw Error('Добавьте хотя бы одну песню.');
+    if(existing && (existing.note.listRows!==rows || !canEditList(set))) throw conflict();
     const target=existing?.file || newTarget(app,folder,name);
     const bodies=items.map(t=>originals.get(t)?.body ?? wiki(app,t,target));
     const next=existing ? replaceRows(existing,bodies) :

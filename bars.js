@@ -7,58 +7,93 @@
   const replace = (s, a, b, text) => s.slice(0, a) + text + s.slice(b);
   const newLine = (s, blank = false) => !s ? '' : (s.endsWith(NL) ? '' : NL) + (blank && !s.endsWith(NL + NL) ? NL : '');
   const openSign = /\|:[ \t]*$/;
-  const times = /^[ \t]+(?:[xх×]\s*(\d{1,2})|(\d{1,2})[xх×])(?=\s*(?:%c)?$)/i;
+  const times = /^[ \t]+(?:[xх×]\s*(\d{1,2})|(\d{1,2})[xх×])(?=\s*(?:%c\s*)?$)/i;
   const closeSign = /^[ \t]*:\|(?:[ \t]*(?:[xх×]\s*(\d{1,2})|(\d{1,2})[xх×])(?=$|[\s|]))?/i;
-  const ending = /(?:^|(?<=\|))[ \t]*(\d+:)[ \t]*$/;
+  // Chord entry uses b.end. Structural operations keep the cue with its bar.
+  const barStart = b => b.ending?.start ?? b.start;
+  const barEnd = b => b.cueEnd ?? b.end;
+  const cueOf = (s,b) => s.slice(b.end,barEnd(b));
+  function leftBarline(left) {
+    const m = left.match(/\|[ \t]*$/);
+    if (!m || left[m.index-1] === ':' || left[m.index-1] === '|') return '';
+    return m[0];
+  }
   function group(s, bars, lo, hi) {
-    const a=bars[lo].start, z=bars[hi].end;
+    const a=barStart(bars[lo]), z=barEnd(bars[hi]);
     const left=before(s,a), right=after(s,z);
-    if (openSign.test(left)) return right.match(closeSign);
-    if (/^\s*\|?\s*$/.test(left) && !s.slice(a,z).includes(NL))
-      return right.match(times);
-    return null;
+    const explicit=openSign.test(left);
+    if (!explicit && (!/^\s*\|?\s*$/.test(left) || s.slice(a,z).includes(NL))) return null;
+    // The trailing barline in "| C | G | x3" belongs to the row, not to x3.
+    const trail=explicit ? '' : (right.match(/^[ \t]*\|/)?.[0] || '');
+    const marker=right.slice(trail.length).match(explicit ? closeSign : times);
+    if (!marker) return null;
+    const minimum=bars.slice(lo,hi+1).reduce((n,b)=>Math.max(n,b.minPasses||0),2);
+    return {explicit,minimum,count:Math.max(minimum,Number(marker[1]||marker[2]||2)),
+      offset:z+trail.length,token:marker[0]};
   }
   function repeatEdit(s, bars, lo, hi, count) {
-    const a = bars[lo].start, z = bars[hi].end;
+    const a = barStart(bars[lo]), z = barEnd(bars[hi]);
     const left = before(s, a), right = after(s, z), middle = s.slice(a, z);
     if (middle.includes(NL) && globalThis.Score.sections(middle).length) throw Error('Выберите такты одной части.');
     if (/:\||\|:/.test(middle)) throw Error('Внутри уже есть реприза. Измените её в тексте.');
     const existing = group(s,bars,lo,hi);
-    if (existing && !openSign.test(left)) return replace(s,z,z+existing[0].length,count?' x'+count:'');
+    // Leaving an ending behind moves it to the enclosing section, making
+    // unrelated bars repeat. Likewise, never capture an ending in a new group.
+    if (bars.slice(lo,hi+1).some(b=>b.volta) && (!existing || !count))
+      throw Error('У тактов есть вольты. Измените границы репризы вместе с вольтами в режиме «Текст».');
+    if (existing && count && count < existing.minimum)
+      throw Error('По вольтам нужно не меньше ' + existing.minimum + ' проходов.');
+    if (existing && !existing.explicit) {
+      const {offset,token}=existing;
+      return replace(s,offset,offset+token.length,count?token.replace(/\d+/,String(count)):'');
+    }
     const start = left.match(openSign), end = right.match(closeSign);
     if (!!start !== !!end) throw Error('Выберите репризу целиком.');
     if (start && end) {
-      if (count) return replace(s, z, z + end[0].length, ' :|' + (count > 2 ? ' x' + count : ''));
-      const prev = bars[lo - 1], next = bars[hi + 1];
-      const pre = prev && !s.slice(prev.end, a).includes(NL) ? '| ' : '';
-      const post = next && !s.slice(z, next.start).includes(NL) ? ' |' : '';
+      const prefix=left.slice(0,-start[0].length), suffix=right.slice(end[0].length);
+      const space=end[0].slice(0,end[0].indexOf(':'));
+      if (count) {
+        const tail=count>2 ? ' x'+count+(/^[^\s|]/.test(suffix)?' ':'') : '';
+        return replace(s,z,z+end[0].length,space+':|'+tail);
+      }
+      const pre = prefix.trim() && !/\|\s*$/.test(prefix) ? '|'+start[0].slice(2) : '';
+      const post = /^\s*(?:\||%c\s*$|$)/i.test(suffix) ? '' : space+'|';
       return replace(s, a - start[0].length, z + end[0].length, pre + middle + post);
     }
     if (!count) throw Error('Выберите такты от начала до конца репризы.');
-    const l = left.match(/(?<!:)\|[ \t]*$/)?.[0] || '';
-    const r = right.match(/^[ \t]*\|(?!:)/)?.[0] || '';
-    if (/[xх×]\d+\s*$/i.test(right) || /[xх×]\d+\s*\n/i.test(middle))
+    const l = leftBarline(left);
+    const r = right.match(/^[ \t]*\|(?![:|])/)?.[0] || '';
+    if (/[ \t](?:[xх×][ \t]*\d{1,2}|\d{1,2}[xх×])[ \t]*(?:%c[ \t]*)?\r?$/im.test(middle+right))
       throw Error('В этих строках уже есть повтор. Измените его в тексте.');
     let prefix = l && !/\s$/.test(left.slice(0, -l.length)) && l.length < left.length ? ' ' : '';
     let suffix = r && /^\S/.test(right.slice(r.length)) ? ' ' : '';
     return replace(s, a - l.length, z + r.length, prefix + '|: ' + middle + ' :|' + (count > 2 ? ' x' + count : '') + suffix);
   }
   function deleteBar(s, b) {
-    const left = before(s,b.start), right = after(s,b.end);
-    const prev = left.match(/[ \t]*(?<!:)\|[ \t]*$/), next = right.match(/^[ \t]*\|(?!:)[ \t]*/);
-    if (next && right.slice(next[0].length).trim()) return replace(s, b.start, b.end + next[0].length, '');
-    if (prev && left.slice(0, -prev[0].length).trim()) return replace(s, b.start - prev[0].length, b.end, '');
+    const z = barEnd(b);
+    const left = before(s,b.start), right = after(s,z);
+    const prev = leftBarline(left), next = right.match(/^[ \t]*\|(?![:|])[ \t]*/);
+    if (next && right.slice(next[0].length).trim()) return replace(s, b.start, z + next[0].length, '');
+    if (prev) {
+      const prefix = left.slice(0,-prev.length).trimEnd();
+      if (prefix) return replace(s, b.start - left.length + prefix.length, z, '');
+    }
     if (/^\s*\|?\s*$/.test(left) && /^\s*\|?\s*(%c)?\s*$/.test(right))
-      return replace(s, b.start - left.length, b.end + right.length + 1, '');
+      return replace(s, b.start - left.length, z + right.length + 1, '');
     throw Error('У такта есть знаки или пометки. Удалите его в тексте.');
   }
 
-  function mount(host, { text = '', onChange, layout = {} }) {
+  function mount(host, { text = '', onChange, onDraftChange, layout = {}, scrollInChart = false }) {
     const S = globalThis.Score;
+    const doc = host.ownerDocument;
     let src = text, bars = S.bars(src), index = -1, last = -1, count = 2;
     let mode = 'idle', insertAt = null, field, sectionCount, errorBox, heading, replaceFirst = true;
+    // The chart previews a valid field, but only flush() hands it to the owner.
+    // An incomplete slash chord must never write its previously valid prefix.
+    let preview = null, repeatCount = 2, repeatExists = false;
+    const steps = [];
     const el = (parent, tag, cls, label) => {
-      const node = document.createElement(tag);
+      const node = doc.createElement(tag);
       if (cls) node.className = 'be-' + cls;
       if (label != null) node.textContent = label;
       parent.appendChild(node);
@@ -86,47 +121,80 @@
     tray.setAttribute('role','group');
     tray.setAttribute('aria-label','Правка тактов');
     const warn = msg => { errorBox.textContent = msg; return false; };
-    const syncCount = () => {
+    const syncCount = (keepCount = false) => {
       const m = group(src,bars,Math.min(index,last),Math.max(index,last));
-      count = m ? Math.max(2,Number(m[1]||m[2]||2)) : 2;
+      repeatExists = !!m;
+      repeatCount = m ? m.count : 2;
+      if (!keepCount) count = repeatCount;
     };
+    function hasDraft() {
+      if (mode === 'repeat') return count !== repeatCount || (index !== last && !repeatExists);
+      if (mode === 'chords') return field.value.trim() !== (insertAt ? '' : bars[index].text);
+      return (mode === 'section' || mode === 'cue') && !!field.value.trim();
+    }
     const selection = () => {
+      if (preview) return [preview.list[preview.n].start];
       if (index < 0 || insertAt) return [];
       const end = mode === 'repeat' ? last : index;
       return bars.slice(Math.min(index,end),Math.max(index,end)+1).map(b=>b.start);
     };
     function scrollSelected() {
-      requestAnimationFrame(() => {
+      doc.defaultView.requestAnimationFrame(() => {
         if (!root.isConnected) return;
-        const chosen = chart.querySelectorAll('.sc-selected, [aria-pressed=true], [aria-selected=true]');
-        const node = insertAt ? null : chosen[last < index ? 0 : chosen.length-1];
-        const trg = node || (insertAt ? chart.lastElementChild : null);
+        const chosen = chart.querySelectorAll('.sc-selected, .be-prompt-target');
+        const trg = chosen[last < index ? 0 : chosen.length-1];
         if (!trg) return;
-        const r = trg.getBoundingClientRect(), limit = tray.getBoundingClientRect().top - 12;
-        if (r.bottom > limit) window.scrollBy(0, r.bottom - limit);
-        else if (r.top < 78) window.scrollBy(0, r.top - 78);
+        const scroller = scrollInChart ? chart : doc.defaultView;
+        const r = trg.getBoundingClientRect(), bounds = scrollInChart && chart.getBoundingClientRect();
+        const limit = (bounds ? bounds.bottom : tray.getBoundingClientRect().top) - 12;
+        const top = bounds ? bounds.top : 78;
+        if (r.bottom > limit) scroller.scrollBy(0, r.bottom - limit);
+        else if (r.top < top) scroller.scrollBy(0, r.top - top);
       });
     }
     function draw() {
       chart.replaceChildren();
-      if (!src.trim()) {
-        if (!insertAt && mode !== 'section') {
-          el(chart,'div','empty','Добавьте часть или начните с первого такта.');
-        }
-      } else {
-        S.render(chart, src, { fontSize: 21, columns: 4, ...layout, selected: selection(), onBar: pick });
+      let value = preview?.value ?? src;
+      const selected = selection();
+      let insertOffset, onBar=pick;
+      if(insertAt && !preview){
+        // Render a temporary slot through the same line-wrapping and repeat
+        // layout as a real chord. This value never reaches commit or history.
+        const {offset,prefix}=insertAt, spacer=prefix+'N.C.';
+        insertOffset=offset+prefix.length;
+        value=replace(src,offset,offset,spacer);
+        selected.push(insertOffset);
+        onBar=b=>pick({start:b.start>insertOffset?b.start-spacer.length:b.start});
+      }
+      if (value.trim()) {
+        S.render(chart,value,{fontSize:21,columns:4,...layout,selected,onBar,insertOffset});
+      } else if(mode==='idle'){
+        el(chart,'div','empty','Добавьте часть или начните с первого такта.');
+      }
+      const sheet=chart.querySelector('.sc-score') || chart;
+      if(mode==='idle'){
+        const slot=btn(sheet,'+',()=>append(),'append-slot','Добавить такт в конце');
+        slot.title='Новая строка в конце цифровки';
+        slot.style.setProperty('--be-columns',String(layout.columns || 4));
+      } else if(mode==='section' || mode==='cue'){
+        el(sheet,'div','prompt-target',mode==='section'?'Новая часть':'Новая пометка');
+      } else if(mode!=='repeat' && !insertAt){
+        chart.querySelector('.sc-selected')?.classList.add('be-add-after');
       }
     }
-    function commit(value, parsed) {
+    function commit(value, parsed, history) {
       if (value === src) return;
-      src = value; bars = parsed || S.bars(value); onChange(value);
+      src = value; bars = parsed || S.bars(value); onChange(value,history);
     }
     function close() {
       mode = 'idle'; insertAt = null; field = null; index = last = -1;
-      draw(); controls();
+      preview = null; steps.length = 0;
+      draw(); controls(); onDraftChange?.();
     }
     function finish() { if (flush()) close(); }
     function flush() {
+      if (mode === 'repeat' && hasDraft())
+        return warn('Нажмите «'+(repeatExists?'Изменить':'Поставить')+'», чтобы применить репризу, или «Отмена».');
       if (mode === 'section' || mode === 'cue') {
         const name = field.value.trim();
         if (!name) return true;
@@ -137,7 +205,7 @@
         if (names.some(item=>!item)) return warn('Введите название с каждой стороны стрелки.');
         const title = names.map(item=>'['+item+']').join(' -> ') + (times > 1 ? ' x' + times : '');
         commit(src + newLine(src,part) + (part ? title : '!' + name.replace(/^!+|!+$/g,'') + '!'));
-        field.value = ''; draw();
+        field.value = ''; draw(); onDraftChange?.();
       }
       if (mode === 'chords') {
         if (insertAt && !field.value.trim()) return true;
@@ -146,46 +214,79 @@
       return true;
     }
     function pick(bar) {
-      if (!flush()) return;
-      const n = bars.findIndex(b=>b.start === bar.start);
+      const n = (preview?.list || bars).findIndex(b=>b.start === bar.start);
       if (n < 0) return;
       if (mode === 'repeat') {
         if (S.sections(src.slice(bars[Math.min(index,n)].start,bars[Math.max(index,n)].end)).length)
           return warn('Реприза должна быть внутри одной части.');
-        last = n; syncCount();
+        last = n; syncCount(count !== repeatCount);
       } else {
+        if (!flush()) return;
         mode = 'chords'; index = last = n; insertAt = null;
       }
-      draw(); controls(); scrollSelected();
+      draw(); controls(); onDraftChange?.(); scrollSelected();
     }
     function append(afterBar = false) {
       if (!flush()) return;
       if (insertAt) return warn('Введите аккорд для нового такта.');
       if (afterBar && bars[index]) {
         const b = bars[index];
-        insertAt = {offset:b.end, prefix:' | '};
+        insertAt = {offset:barEnd(b), prefix:' | ',number:index+2};
       } else {
-        insertAt = {offset:src.length, prefix:newLine(src)};
+        const tail=S.sectionLayout(src).at(-1);
+        insertAt = {offset:src.length, prefix:newLine(src),number:bars.length+1,
+          replaces:tail?.ref!=null?tail.name:null};
       }
       mode = 'chords'; draw(); controls();
-      if (!afterBar) scrollSelected();
+      scrollSelected();
     }
     function applyChord(strict) {
       const v = field.value.trim();
-      const fail = () => strict ? warn('Здесь нужен один такт. Например, Am G или N.C.') : false;
+      function reset() {
+        if (preview) {
+          preview = null;
+          draw();
+        }
+        onDraftChange?.();
+      }
+      function fail() {
+        reset();
+        return strict ? warn('Завершите такт (например, Am G или D/F#) или отмените ввод.') : false;
+      }
+      if (!v && insertAt) {
+        steps.length = 0;
+        reset();
+        return true;
+      }
       if (!v || /[|\[\]:]/.test(v)) return fail();
       const target = insertAt ? insertAt.offset : bars[index].start;
       const end = insertAt ? target : bars[index].end;
       const prefix = insertAt ? insertAt.prefix : '';
       const next = replace(src,target,end,prefix+v);
-      if (next === src && !insertAt) return true;
+      if (next === src && !insertAt) {
+        steps.length = 0;
+        errorBox.textContent = '';
+        reset();
+        return true;
+      }
       const list = S.bars(next);
       const n = list.findIndex(b=>b.start === target+prefix.length && b.end === b.start+v.length);
       if (n < 0 || list.length !== bars.length + (insertAt ? 1 : 0)) return fail();
-      insertAt = null; index = last = n;
-      commit(next,list);
-      if (heading) heading.textContent = 'Такт ' + (index + 1);
-      errorBox.textContent = ''; draw(); scrollSelected(); return true;
+      errorBox.textContent = '';
+      if (!strict) {
+        if (preview && preview.value !== next) {
+          steps.push(preview.value);
+          if (steps.length > 60) steps.shift();
+        }
+        preview = {value:next, list, n};
+        onDraftChange?.();
+      } else {
+        preview = null;
+        insertAt = null; index = last = n;
+        commit(next,list,steps.splice(0));
+        if (heading) heading.textContent = 'Такт ' + (index + 1);
+      }
+      draw(); scrollSelected(); return true;
     }
     function key(k) {
       let val = field.value.trimEnd();
@@ -201,6 +302,7 @@
       field.value = val; replaceFirst = false; applyChord(false);
     }
     function setMode(next) {
+      if (mode === next) return;
       if (!flush()) return;
       if (insertAt && next !== 'chords') return warn('Сначала введите аккорд.');
       mode = next; last = index;
@@ -213,38 +315,118 @@
         const b = btn(line,label,()=>setMode(id));
         b.setAttribute('aria-pressed',String(mode === id));
       }
-      btn(line,mode==='repeat'?'Отмена':'Готово',finish,'done');
+      if (mode === 'repeat') btn(line,'Отмена',close,'done');
+      else btn(line,'Готово',finish,'done');
     }
     function chordPad() {
+      if(insertAt?.replaces) el(tray,'div','return-hint','Свои аккорды заменят возврат «'+insertAt.replaces+'».');
       const row = el(tray,'div','row');
-      heading = el(row,'span','sub',insertAt ? 'Новый такт' : 'Такт ' + (index + 1));
+      heading = el(row,'span','sub',insertAt ? 'Новый № '+insertAt.number : 'Такт ' + (index + 1));
       field = input(row,'Аккорды такта',insertAt?'':bars[index].text,'Am D/F#');
       replaceFirst = true;
       field.oninput = () => { replaceFirst = false; applyChord(false); };
-      btn(row,'+',()=>append(true),'plus','Новый такт справа');
+      const addRight=btn(row,'+→',()=>append(true),'plus','Новый такт справа');
+      addRight.title='Добавить такт сразу после выделенного';
       const pad = el(tray,'div','keys');
       for (const k of ['C','D','E','F','G','A','B','♭','♯','m','7','maj7','sus4','/','6','9','dim','add9','%','N.C.','⌫'])
         btn(pad,k,()=>key(k),/^[A-G]$/.test(k)?'note':'key',k==='⌫'?'Стереть символ':null);
-      btn(row,'×',close,'x','Закрыть клавиатуру. Сохранены все готовые такты');
+      btn(row,'×',finish,'x','Закрыть клавиатуру. Сохранены все готовые такты');
+    }
+    function moveBar(step,pad) {
+      const target = index + step;
+      if (!bars[target]) return;
+      const lo = Math.min(index,target), hi = lo+1;
+      const left = bars[lo], right = bars[hi];
+      // Swap only the chords and their attached cues. Everything between the
+      // two slots (including a line break, ending or heading) stays in place.
+      const gap = src.slice(barEnd(left),right.start);
+      const body = b => src.slice(b.start,barEnd(b));
+      const value = replace(src,left.start,barEnd(right),body(right)+gap+body(left));
+      const list = S.bars(value);
+      if (list.length!==bars.length || list.some((item,i)=>{
+        const slot = bars[i], moved = i===lo ? right : i===hi ? left : slot;
+        return item.text!==moved.text || cueOf(value,item)!==cueOf(src,moved)
+          || item.volta!==slot.volta || item.localVolta!==slot.localVolta
+          || item.voltaFirst!==slot.voltaFirst || item.minPasses!==slot.minPasses;
+      })) return warn('При переносе изменится разметка. Проверьте такты в режиме «Текст».');
+
+      const apply = () => {
+        const focused = tray.contains(doc.activeElement);
+        index = last = target;
+        commit(value,list);
+        draw(); controls(); scrollSelected();
+        if (focused) tray.querySelector(step<0?'.be-move-left':'.be-move-right')?.focus({preventScroll:true});
+      };
+      if (value===src) return apply(); // still advance through identical bars
+      const reasons = [];
+      if (S.sections(gap.split(NL).slice(1,-1).join(NL)).length)
+        reasons.push('Такты '+(lo+1)+' и '+(hi+1)+' из разных частей поменяются местами.');
+      // A % following a different ending or a later return can be affected
+      // even when neither selected bar contains a repeat sign.
+      const repeat = text => text==='%' || text==='𝄎';
+      if (bars.some(b=>repeat(b.text))) {
+        const old = S.repeatValues(src), next = S.repeatValues(value);
+        if ((!repeat(bars[0].text) && repeat(list[0].text)) || (!old.some(repeat) && next.some(repeat)))
+          return warn('Знаку повтора нужен предыдущий такт. Сначала укажите аккорды вместо знака.');
+        if (old.length!==next.length || old.some((v,i)=>v!==next[i]))
+          reasons.push('Изменятся аккорды под знаком повтора такта.');
+      }
+      if (!reasons.length) return apply();
+      pad.className='be-move-confirm';
+      pad.replaceChildren();
+      btn(pad,'Отмена',controls);
+      btn(pad,'Переместить',apply,'primary');
+      warn(reasons.join(' '));
     }
     function barPad() {
       const b = bars[index];
-      el(tray,'div','sub','Такт ' + (index+1) + ' · ' + b.text);
+      const move = el(tray,'div','move-row');
       const pad = el(tray,'div','options');
-      const update = (s, change = 0) => {
+      btn(move,'← Влево',()=>moveBar(-1,pad),'move-left','Переместить такт влево').disabled = index===0;
+      const caption = el(move,'div','move-caption','Такт ' + (index+1) + ' · ' + b.text);
+      caption.title = caption.textContent;
+      caption.setAttribute('aria-live','polite');
+      btn(move,'Вправо →',()=>moveBar(1,pad),'move-right','Переместить такт вправо').disabled = index===bars.length-1;
+      const update = (s, change = 0, endingEdit = false) => {
         const list = S.bars(s);
         if (list.length !== bars.length + change) return warn('Уточните границы такта в тексте.');
+        if ((endingEdit || change < 0) && S.endingConflict(s))
+          return warn('Проверьте вольты. Нужна первая вольта, непустые окончания и разные номера проходов.');
+        if (endingEdit && list.some((item,i)=>i!==index && bars[i].voltaFirst && item.localVolta!==bars[i].localVolta))
+          return warn('У другой вольты изменится реприза. Проверьте окончания в режиме «Текст».');
+        // Track the source bar for every survivor, including a full duplicate.
+        const shifted = i => i < index || (change > 0 && i === index) ? i : i - change;
+        if (list.some((item,i)=>{
+          const original = bars[shifted(i)];
+          return cueOf(s,item)!==cueOf(src,original)
+            || ((change || endingEdit || i!==index) && item.text!==original.text)
+            || (!endingEdit && (item.volta!==original.volta || item.localVolta!==original.localVolta));
+        })) return warn('Правка затронет соседний такт. Проверьте разметку в режиме «Текст».');
         commit(s,list); close();
       };
-      btn(pad,'+ Такт',()=>append(true));
-      btn(pad,'Дублировать',()=>update(replace(src,b.end,b.end,' | '+b.text),1));
-      btn(pad,'Удалить',()=>update(deleteBar(src,b),-1),'danger');
-      const v = before(src,b.start).match(ending);
+      btn(pad,'+ Такт справа',()=>append(true),'move-insert','+ Такт');
+      const z = barEnd(b);
+      btn(pad,'Дублировать',()=>update(replace(src,z,z,' | '+src.slice(b.start,z)),1));
+      const remove = ()=>update(deleteBar(src,b),-1);
+      btn(pad,'Удалить',()=>{
+        if (b.cueEnd == null) return remove();
+        pad.replaceChildren();
+        btn(pad,'Отмена',controls);
+        btn(pad,'Удалить с пометкой',remove,'danger');
+        warn('Вместе с тактом удалится пометка «'+src.slice(b.cueStart,z)+'».');
+      },'danger');
+      const v = b.ending;
       for (const n of [1,2]) {
-        const active = v && v[1]===n+':';
+        const active = v && v.passes.length===1 && v.passes[0]===n;
         btn(pad,(active?'Снять ':'')+n+'-ю вольту',()=>{
-          const from = v ? b.start - v[0].length + v[0].indexOf(v[1]) : b.start;
-          update(replace(src,from,b.start,active?'':n+': '));
+          if (v && (v.passes.length!==1 || v.passes[0]>2))
+            return warn('Измените номера проходов этой вольты в режиме «Текст».');
+          if ((b.voltaFirst && !v) || (v && src.slice(v.end,b.start).trim()))
+            return warn('Измените обозначение этой вольты в режиме «Текст».');
+          const next = v
+            ? replace(src,v.start,active?b.start:v.end,active?'':n+':')
+            : replace(src,b.start,b.start,(src[b.start-1]===':'?' ':'')+n+': ');
+          update(next,0,true);
         }).setAttribute('aria-pressed',String(!!active));
       }
       const accented = />$/.test(b.text);
@@ -258,13 +440,15 @@
       const apply = num => {
         const s = repeatEdit(src,bars,lo,hi,num);
         const parsed = S.bars(s);
-        if (bars.length!==parsed.length || parsed.some((b,i)=>b.text!==bars[i].text))
+        if (bars.length!==parsed.length || parsed.some((b,i)=>b.text!==bars[i].text
+            || b.volta!==bars[i].volta || b.localVolta!==bars[i].localVolta
+            || cueOf(s,b)!==cueOf(src,bars[i])))
           return warn('Эти границы неоднозначны. Уточните повтор в тексте.');
         commit(s,parsed); close();
       };
-      btn(row,'−',()=>{count=Math.max(2,count-1);controls();},null,'Меньше проходов').disabled = count <= 2;
+      btn(row,'−',()=>{count=Math.max(2,count-1);controls();onDraftChange?.();},null,'Меньше проходов').disabled = count <= 2;
       el(row,'span','count','×'+count);
-      btn(row,'+',()=>{count=Math.min(99,count+1);controls();},null,'Больше проходов').disabled = count >= 99;
+      btn(row,'+',()=>{count=Math.min(99,count+1);controls();onDraftChange?.();},null,'Больше проходов').disabled = count >= 99;
       if (has) btn(row,'Снять',()=>apply(0),'danger');
       btn(row,has?'Изменить':'Поставить',()=>apply(count),'primary');
     }
@@ -272,6 +456,7 @@
       const part = mode === 'section', row = el(tray,'div','row');
       const title = part?'Название части':'Подсказка';
       field = input(row,title,'',part?'Название части':'Например, вступает бас');
+      field.oninput = onDraftChange;
       if (part) {
         sectionCount = el(row,'select','section-count');
         sectionCount.setAttribute('aria-label','Число проходов части');
@@ -294,12 +479,14 @@
           btn(pad,name,()=>{
             const prefix=field.value.match(/^.*(?:->|→)/)?.[0];
             field.value=prefix?prefix+' '+name:name;
+            onDraftChange?.();
           });
         const actions=el(tray,'div','part-actions');
         btn(actions,'→ Ещё часть',()=>{
           const title=field.value.trim();
           if (!title || /(?:->|→)$/.test(title)) return warn('Сначала введите название части.');
           field.value=title+' → ';
+          onDraftChange?.();
           field.scrollLeft=field.scrollWidth;
         });
         btn(actions,'Без аккордов',()=>create(false));
@@ -308,11 +495,14 @@
     function controls() {
       tray.replaceChildren(); heading = field = null;
       if (mode === 'idle') {
-        if (bars.length) el(tray,'div','sub','Коснитесь такта для правки');
+        const tail=S.sectionLayout(src).at(-1);
+        if(src.trim()) el(tray,'div','sub',tail?.ref!=null
+          ? 'Новый такт заменит возврат «'+tail.name+'».'
+          : tail?'Новая строка в конце «'+tail.name+'»':'Новая строка в конце цифровки');
         const row = el(tray,'div','idle');
         btn(row,'+ Часть',()=>setMode('section'));
         btn(row,'+ Пометка',()=>setMode('cue'));
-        btn(row,'+ Такт',()=>append(),'primary');
+        btn(row,src.trim()?'+ Такт в конец':'+ Такт',()=>append(),'primary','+ Такт');
       } else if (mode==='section' || mode==='cue') promptPad();
       else {
         tabs();
@@ -324,7 +514,7 @@
       errorBox.setAttribute('role','alert');
     }
     draw(); controls();
-    return {flush};
+    return {flush,hasDraft};
   }
   globalThis.BarEditor = {mount};
 })();

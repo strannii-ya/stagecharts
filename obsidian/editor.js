@@ -14,6 +14,7 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
   let mode = 'bars', bars, input, preview, lastTyped = 0, busy = false, asking = false;
   const past = [], future = [];
   const positions = { bars: 0, text: 0 };
+  const originalSections = Score.sectionLayout(source);
 
   function add(parent, tag, cls, text) {
     const el = doc.createElement(tag);
@@ -87,29 +88,55 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
   overlay.hidden = true;
   const dialog = add(overlay, 'div', 'dialog');
   dialog.setAttribute('role', 'alertdialog');
-  dialog.setAttribute('aria-label', 'Закрыть без сохранения?');
   dialog.setAttribute('aria-modal', 'true');
-  add(dialog, 'strong', '', 'Закрыть без сохранения?');
-  add(dialog, 'p', '', 'Правки в этой цифровке будут потеряны.');
+  const question = add(dialog, 'strong');
+  const details = add(dialog, 'p');
   const stay = button(dialog, 'save', 'Продолжить правку', resume);
-  button(dialog, 'discard', 'Не сохранять', () => onCancel());
+  const confirm = button(dialog, 'discard');
 
   function historyButtons() {
-    undo.disabled = !past.length;
-    redo.disabled = !future.length;
+    const draft = bars?.hasDraft();
+    undo.disabled = !past.length && !draft;
+    redo.disabled = !future.length || draft;
   }
-  function change(patch, typed = false) {
+  // A repeated heading without its last bar can acquire music from another
+  // section. Compare like-named occurrences, even after moving other parts.
+  function newReturns() {
+    const baseline = current.returnBase ?? originalSections;
+    if (source === current.source || !baseline.length) return '';
+    const next = Score.sectionLayout(current.source);
+    const definitions = new Map();
+    for (const part of [...baseline].reverse()) {
+      if (!definitions.has(part.name)) definitions.set(part.name, []);
+      definitions.get(part.name).push(part);
+    }
+    const messages = [];
+    for (const [i,part] of next.entries()) {
+      const before = definitions.get(part.name)?.pop();
+      if (before && !before.empty && part.ref != null) {
+        messages.push('Часть № '+(i+1)+' «'+part.name+'» теперь повторяет аккорды части № '+
+          (part.ref+1)+' «'+next[part.ref].name+'».');
+      }
+    }
+    return messages.join(' ');
+  }
+  function diagnostics() {
+    error.textContent = Score.warnings(current.source).join(' ');
+  }
+  function change(patch, typed = false, steps = []) {
     const next = { ...current, ...patch };
+    if (next.source.trim()) delete next.allowEmpty;
     if (current.source === next.source && current.key === next.key) return;
     const now = Date.now();
     if (!typed || !lastTyped || now - lastTyped > 600) {
       past.push(current);
-      if (past.length > 60) past.shift();
+      for (const source of steps) past.push({ ...current, source });
+      if (past.length > 60) past.splice(0,past.length-60);
     }
     current = next;
     lastTyped = typed ? now : 0;
     future.length = 0;
-    error.textContent = '';
+    diagnostics();
     historyButtons();
     if (preview) Score.render(preview, current.source, { fontSize: 22, ...layout });
   }
@@ -122,26 +149,43 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
     rememberPosition();
     const from=doc.activeElement;
     function reveal(target){
+      work.querySelector('.stce-target')?.classList.remove('stce-target');
       const el=Number.isInteger(target?.cue)
         ? work.querySelector('[data-cue-index="'+target.cue+'"]')
-        : work.querySelectorAll('.sc-title')[target];
-      el?.scrollIntoView({block:'nearest'});
+        : work.querySelectorAll('.sc-title')[target]?.closest('.sc-heading');
+      if(!el) return;
+      el.classList.add('stce-target');
+      el.scrollIntoView({block:'nearest'});
     }
-    if(Number.isInteger(index?.cue)) reveal(index);
+    work.classList.add('stce-locating');
+    reveal(index);
     body.inert=true;
     dismissParts=openParts(root,parts.prefs,current.source,index,(patch,edited)=>{
       dismissParts=null;
+      work.classList.remove('stce-locating');
+      reveal();
       body.inert=false;
       if(patch){
+        // Follow sections created or renamed in this very edit. Do not
+        // forget an earlier unconfirmed return when applying a form patch.
+        if(!newReturns()) patch.returnBase=Score.sectionLayout(patch.source);
         change(patch);
         draw();
         if (edited!==undefined) reveal(edited);
       }
       (from?.isConnected && body.contains(from)?from:sections).focus({preventScroll:true});
-    });
+    },reveal);
   }
   function restore(from, to) {
-    if (bars?.flush() === false || !from.length) return;
+    // Undo can always discard incomplete input, even on the first edit.
+    if (bars?.flush() === false) {
+      if (from === past) {
+        rememberPosition();
+        draw();
+      }
+      return;
+    }
+    if (!from.length) return;
     rememberPosition();
     to.push(current);
     current = from.pop();
@@ -159,10 +203,18 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
     bars = input = preview = null;
     work.replaceChildren();
     historyButtons();
+    diagnostics();
     visual.setAttribute('aria-pressed', String(mode === 'bars'));
     text.setAttribute('aria-pressed', String(mode === 'text'));
     if (mode === 'bars') {
-      bars = BarEditor.mount(work, { layout, text: current.source, onChange: source => change({ source }) });
+      bars = BarEditor.mount(work, {
+        layout, text: current.source, scrollInChart:true, onDraftChange:historyButtons,
+        onChange: (source, steps) => {
+          const shorter = source.length < current.source.length;
+          change({ source }, false, steps);
+          if (shorter) error.textContent = newReturns() || error.textContent;
+        }
+      });
       work.querySelector('.be-chart').scrollTop = positions.bars;
       return;
     }
@@ -199,9 +251,21 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
     input.focus({ preventScroll: true });
   }
 
+  function ask(title, message, action, accept) {
+    asking = true;
+    dialog.setAttribute('aria-label', title);
+    question.textContent = title;
+    details.textContent = message;
+    confirm.textContent = action;
+    confirm.onclick = accept;
+    body.inert = true;
+    overlay.hidden = false;
+    stay.focus({ preventScroll: true });
+  }
   function resume() {
     asking = false;
     overlay.hidden = true;
+    confirm.onclick = null;
     body.inert = false;
     (input || exit).focus({ preventScroll: true });
   }
@@ -209,20 +273,26 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
     if (busy) return;
     if (dismissParts) return dismissParts();
     if (asking) return resume();
-    // A section title or unfinished chord can still be in the keyboard tray.
-    const valid = bars?.flush() !== false;
-    if (valid && current.source === source && current.key === key) return onCancel();
-    asking = true;
-    body.inert = true;
-    overlay.hidden = false;
-    stay.focus({ preventScroll: true });
+    if (!bars?.hasDraft() && current.source === source && current.key === key) return onCancel();
+    ask('Закрыть без сохранения?', 'Правки в этой цифровке будут потеряны.', 'Не сохранять', onCancel);
   }
   async function submit() {
     if (asking || busy || dismissParts || bars?.flush() === false) return;
-    if (!current.source.trim()) {
+    if (!current.source.trim() && !current.allowEmpty) {
       error.textContent = 'Добавьте аккорды или пометку.';
       return;
     }
+    const returns = newReturns();
+    if (returns) {
+      ask('Сохранить повтор части?', returns, 'Сохранить с повтором', () => {
+        resume();
+        return persist();
+      });
+      return;
+    }
+    return persist();
+  }
+  async function persist() {
     busy = body.inert = true;
     save.textContent = 'Сохраняю…';
     error.textContent = '';

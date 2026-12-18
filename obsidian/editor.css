@@ -269,6 +269,14 @@
 .stc-root .stc-parts button.stc-part-join {--icon-size:18px; background:transparent}
 .stc-root .stc-part-chain button.stc-part-join {min-width:36px; width:36px}
 .stc-root .stc-parts .stc-part-field {display:block;padding:7px 0}
+.stc-root .stc-parts .stc-part-origin {flex:none;font-size:13px;white-space:nowrap}
+.stc-root .stc-parts button.stc-part-inherit {
+  min-height:40px; padding:6px 12px; margin-top:8px;
+  border:1px solid var(--line); background:var(--soft); color:var(--muted);
+}
+.stc-root .stc-parts button.stc-part-inherit[aria-checked="true"] {
+  border-color:var(--accent); color:var(--accent);
+}
 .stc-root .stc-parts input.stc-filter {display:block;margin:5px 0 0}
 .stc-root .stc-parts .stc-option {border-block:1px solid var(--line); padding-block:6px}
 .stc-root .stc-parts input.stc-part-times {
@@ -305,3 +313,23 @@
 @media(hover:hover){
   .stc-root .sc-cue[role="button"]:hover {text-decoration:underline; text-underline-offset:3px}
 }
+
+.stc-root .stc-part-actions {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr)); gap:6px;
+  margin-top:9px; padding-top:10px; border-top:1px solid var(--line);
+}
+.stc-root .stc-parts button:is(.stc-part-copy,.stc-part-remove) {
+  width:100%; min-height:46px; padding-inline:6px; font-size:14px;
+  background:var(--paper); color:var(--accent); gap:7px;
+}
+.stc-root .stc-parts button.stc-part-remove {color:var(--danger)}
+.stc-root .stc-parts .stc-part-delete-title {font-size:17px; font-weight:650; overflow-wrap:anywhere; margin-top:12px}
+.stc-root .stc-parts .stc-warning {overflow-wrap:anywhere; margin-bottom:12px}
+.stc-root .stce-work {--stce-marker:var(--accent)}
+.stc-root .stce-work .stce-target {
+  outline:2px solid var(--stce-marker); outline-offset:2px; border-radius:5px;
+}
+.stc-root .stce-locating .be-chart .sc-edit .sc-row > .sc-bar.sc-selected {
+  background:none; box-shadow:none; outline:none;
+}
+.stc-root .stce-locating .be-add-after::after {display:none}

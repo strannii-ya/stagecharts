@@ -87,6 +87,7 @@
 }
 .stc-root .stc-song { font-size:clamp(17px,3.5vw,23px); font-weight:690; letter-spacing:-.026em; color:var(--ink) }
 .stc-root .stc-artist {color:var(--muted);font-size:13px;font-weight:500}
+.stc-root .stc-live-key {color:var(--accent);font-size:14px;font-weight:650;white-space:nowrap;padding-inline:3px}
 .stc-root button.stc-settings {width:42px; background:var(--soft); color:var(--accent)}
 .stc-root .stc-reader {
   flex:1 1 auto; min-height:0; overflow-x:hidden; overflow-y:auto;

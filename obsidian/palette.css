@@ -64,7 +64,6 @@
 .stc-root .sc-score .sc-title.stc-alert {color:var(--warn)}
 .stc-root .sc-score .sc-title[role="button"] {cursor:pointer; touch-action:manipulation}
 .stc-root .sc-score .sc-title[role="button"]:focus-visible {outline:2px solid currentColor;outline-offset:1px}
-.stc-root .sc-edit .sc-row>button.sc-selected {background:var(--panel)}
 /* Draw inside the existing gap. A rule is neither a grid item nor a tap target. */
 .stc-root .sc-score[data-stc-lines] .sc-row + .sc-row {position:relative}
 .stc-root .sc-score[data-stc-lines] .sc-row + .sc-row::before {

@@ -3,6 +3,13 @@
 .stc-root .stc-playlist-editor .stc-panel-h {margin-right:auto; font-size:clamp(16px,4.9vw,20px)}
 .stc-root .stc-playlist-editor .stc-panel-top .stc-plain {margin-left:-9px}
 .stc-root .stc-playlist-editor .stc-warning:empty {display:none}
+.stc-root .stc-playlist-editor .stc-shade {padding:12px; align-items:center}
+.stc-root .stc-playlist-confirm.stc-panel {
+  width:min(100%,345px); border-radius:18px; text-align:center;
+  padding:22px 18px 10px; overflow:auto;
+}
+.stc-root .stc-playlist-confirm .stc-hint {margin:6px 0 18px; font-size:15px}
+.stc-root .stc-playlist-confirm button.stc-discard {color:var(--warn); margin-top:4px}
 .stc-root .stc-playlist-file {flex-shrink:0}
 .stc-root .stc-playlist-file .stc-hint {
   text-align:left; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; margin:0;

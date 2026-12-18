@@ -5,7 +5,11 @@
 const snapshots = new WeakMap();
 const stale = () => new Error('Заметка изменилась. Откройте её заново перед сохранением.');
 const unsafe = () => new Error('Не удалось безопасно определить границы цифровки. Проверьте разметку заметки.');
-const keyError = () => new Error('Проверьте свойства key и stagecharts-key в начале заметки.');
+const keyError = () => new Error('Не удалось безопасно изменить тональность. Проверьте key и stagecharts-key в свойствах заметки (Properties).');
+// Node tests can also use this file independently of the Obsidian host.
+let parseYaml;
+try { ({parseYaml} = require('obsidian')); }
+catch (error) { if (error.code !== 'MODULE_NOT_FOUND') throw error; }
 
 function normalizeKey(value) {
   const m = typeof value === 'string' && value.trim().match(/^([a-h])([#♯b♭]?)\s*(m|maj(?:or)?|min(?:or)?|минор|мажор)?$/i);
@@ -22,7 +26,13 @@ function readHeader(lines) {
   const end = lines.findIndex((l,i) => i > 0 && /^(?:---|\.\.\.)[ \t]*$/.test(l.raw));
   if (end < 0) return {...header, invalid:true};
   header.end = end + 1;
-  for (const line of lines.slice(1,end)) {
+  header.afterOpening = lines[1].start;
+  header.beforeClosing = lines[end].start;
+  const properties = lines.slice(1,end).filter(l => !/^\s*(?:#|$)/.test(l.raw));
+  // Inserting an unindented field into a flow map, sequence, scalar or
+  // indented root map can invalidate YAML even if all other bytes survive.
+  if (properties.length && !/^(?![\s\[{&*!?]|-\s).+?:(?:\s|$)/.test(properties[0].raw)) header.unsafeKey = true;
+  for (const [i,line] of properties.entries()) {
     const m = /^(['"]?)(title|artist|key|stagecharts-key|stagecharts)\1[ \t]*:[ \t]*/i.exec(line.raw);
     if (!m) continue;
     const name = m[2].toLowerCase();
@@ -38,9 +48,15 @@ function readHeader(lines) {
       if (typeof scalar === 'string') header[name] = scalar.trim();
       continue;
     }
-    const key = normalizeKey(scalar);
+    let key = normalizeKey(scalar);
+    if (key && /^\s/.test(properties[i+1]?.raw || '')) {
+      // YAML can fold "key: A" and the indented line "minor" into one
+      // scalar. Replacing only its first line with a quoted string is unsafe.
+      header.unsafeKey = true;
+      key = normalizeKey(scalar + ' ' + properties[i+1].raw.trim());
+    }
     const start = line.start + m[0].length;
-    header.fields.push({name, start, end:start+token.length, key, usable:!!key || token === '""' || token === "''"});
+    header.fields.push({name, property:m[2], start, end:start+token.length, key, usable:!!key || token === '""' || token === "''"});
   }
   for (const name of ['key','stagecharts-key']) {
     const match = header.fields.find(f => f.name === name && f.usable);
@@ -49,18 +65,47 @@ function readHeader(lines) {
   return header;
 }
 
+// Compare the actual property values as well as checking the raw edit range.
+// Keep aliases bounded, including YAML that contains a cycle.
+function sameYaml(a,b,seen=new WeakMap()) {
+  if (Object.is(a,b)) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  if (a instanceof Date || b instanceof Date) return a instanceof Date && b instanceof Date && a.getTime() === b.getTime();
+  if (seen.has(a)) return seen.get(a) === b;
+  seen.set(a,b);
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b,k) && sameYaml(a[k],b[k],seen));
+}
+
+function checkYaml(text, updated, header, name, key) {
+  if (!parseYaml) return;
+  try {
+    const {afterOpening:start,beforeClosing:end,field} = header;
+    const raw = text.slice(start,end);
+    const before = raw.split(/\r\n?|\n/).every(l => /^\s*(?:#|$)/.test(l)) ? {} : parseYaml(raw);
+    const after = parseYaml(updated.slice(start,end + updated.length - text.length));
+    if (!before || typeof before !== 'object' || Array.isArray(before)) throw keyError();
+    const existing = Object.keys(before).filter(k => k.toLowerCase() === name.toLowerCase());
+    if (existing.length !== (field ? 1 : 0)) throw keyError();
+    if (field && (existing[0] !== name || normalizeKey(before[name]) !== field.key)) throw keyError();
+    if (!sameYaml({...before,[name]:key},after)) throw keyError();
+  } catch { throw keyError(); }
+}
+
 function setKey(text, header, key, eol, bom) {
+  if (header.invalid || header.unsafeKey) throw keyError();
   const field = header.field;
-  if (field) {
-    if (header.fields.filter(f => f.name === field.name).length !== 1) throw keyError();
-    return text.slice(0,field.start) + JSON.stringify(key) + text.slice(field.end);
-  }
-  const name = ['key','stagecharts-key'].find(n => !header.fields.some(f => f.name === n));
-  if (!name || header.invalid) throw keyError();
+  if (field && header.fields.filter(f => f.name === field.name).length !== 1) throw keyError();
+  const name = field?.property || ['key','stagecharts-key'].find(n => !header.fields.some(f => f.name === n));
+  if (!name) throw keyError();
   const line = name + ': ' + JSON.stringify(key) + eol;
   if (header.end) {
     const pos = header.afterOpening;
-    return text.slice(0,pos) + line + text.slice(pos);
+    const updated = field
+      ? text.slice(0,field.start) + JSON.stringify(key) + text.slice(field.end)
+      : text.slice(0,pos) + line + text.slice(pos);
+    checkYaml(text,updated,header,name,key);
+    return updated;
   }
   return text.slice(0,bom) + '---' + eol + line + '---' + eol + eol + text.slice(bom);
 }
@@ -92,16 +137,18 @@ function linksIn(line, links) {
   const re = /\[\[([^\[\]|]+)(?:\|([^\]]*))?\]\]|\[([^\[\]]*)\]\((<[^>]+>|[^()]+)\)/g;
   for (const match of line.matchAll(re)) {
     if (match.index && /[!\\]/.test(line[match.index-1])) continue;
-    let path = (match[1] || match[4]).trim();
-    if (!match[1]) {
-      path = path.replace(/^<|>$/g,'');
-      try { path = decodeURIComponent(path); } catch { continue; }
-    }
+    // A literal # separates the heading. An encoded %23 belongs to the
+    // filename or heading and must never resolve to a neighbouring song.
+    const path = match[1] ? match[1].trim() : match[4].trim().replace(/^<|>$/g,'');
     const [file, ...anchor] = path.split('#');
-    const target = file.trim();
+    let target = file, heading = anchor.join('#');
+    if (!match[1]) {
+      try { target = decodeURIComponent(target); heading = decodeURIComponent(heading); } catch { continue; }
+    }
+    target = target.trim();
     if (!target || /^(?:[a-z][\w+.-]*:|\/\/)/i.test(target) ||
         /\.(?:pdf|png|jpe?g|webp|heic|gif|svg|mp[34]|m4a|wav|aiff?|flac|ogg|mov|zip|canvas)$/i.test(target)) continue;
-    const link={target, alias:(match[2] || match[3] || '').trim(), heading:anchor.join('#').trim()};
+    const link={target, alias:(match[2] || match[3] || '').trim(), heading:heading.trim()};
     if (!first) first={index:match.index, raw:match[0]};
     links.push(link);
   }
@@ -149,7 +196,6 @@ function parseNote(text, basename = '') {
   }
   const eol = lines[0]?.eol || '\n';
   const header = readHeader(lines);
-  if (header.end) header.afterOpening = lines[1].start;
   const blocks = [], spans = [], links = [], listRows = [], state = {close:''};
   let previous = '', mainHeading = '', incomplete = !!header.invalid;
   for (let i=header.end; i<lines.length; i++) {
@@ -185,8 +231,9 @@ function parseNote(text, basename = '') {
       }
     }
     const end = lines[i]?.start ?? text.length;
+    const unclosed = !closed && i === lines.length;
     if (!closed) {
-      if (i === lines.length) incomplete = true;
+      if (unclosed) incomplete = true;
       i--; // A quoted fence can end implicitly at the first unquoted line.
     }
     if (chart) {
@@ -196,9 +243,10 @@ function parseNote(text, basename = '') {
       const hint = hints.size === 1 ? [...hints][0] : '';
       const key = blocks.length ? hint : header.key ?? hint;
       const label = info.label || (blocks.length ? 'Вариант ' + (blocks.length+1) : 'Основная');
-      blocks.push({label, heading:info.heading, source, key, line, closed, language});
+      blocks.push({label, explicitLabel:!!info.label, heading:info.heading, source, key,
+        line, endLine:i, closed, unclosed, language});
       spans.push({parts, start:open.start+open.raw.length+open.eol.length, end, prefix,
-        source, eol:open.eol || eol, noEol:!open.eol, closed});
+        source, eol:open.eol || eol, line, fence:m[2], unclosed});
     }
     previous = '';
   }
@@ -213,7 +261,7 @@ function parseNote(text, basename = '') {
 
 function editBody(text, span, source) {
   if (span.source === source) return text;
-  const {parts, prefix, eol, noEol, closed, start, end} = span;
+  const {parts, prefix, eol, start, end} = span;
   const next = source.split('\n');
   // Preserve the exact original prefixes on unchanged lines. A blank quoted
   // line may use ">" even when its neighbours use "> " or nested callouts.
@@ -221,12 +269,10 @@ function editBody(text, span, source) {
   const common = Math.min(next.length,parts.length);
   while (head < common && next[head] === parts[head].value) head++;
   while (head+tail < common && next.at(-1-tail) === parts.at(-1-tail).value) tail++;
-  let body = noEol ? eol : '';
+  let body = '';
   next.forEach((value,i) => {
     const old = i < head ? parts[i] : i >= next.length-tail ? parts[parts.length-next.length+i] : undefined;
-    const atEOF = !closed && i === next.length-1 && end === text.length;
-    const newline = atEOF && value && !/[\r\n]$/.test(text) ? '' : old?.eol || eol;
-    body += (old?.raw ?? prefix + value) + newline;
+    body += (old?.raw ?? prefix + value) + (old?.eol || eol);
   });
   return text.slice(0,start) + body + text.slice(end);
 }
@@ -241,6 +287,10 @@ function replaceBlock(originalText, parsedNote, index, newSource, newKey) {
   if (newKey !== undefined && (typeof newKey !== 'string' || (newKey.trim() && !nextKey))) throw keyError();
   if (!spans[index] && (index !== 0 || spans.length || record.incomplete)) throw unsafe();
   if (spans[index] && source === spans[index].source && nextKey === key) return originalText;
+  if (spans[index]?.unclosed) {
+    const {line,fence} = spans[index];
+    throw new Error(`Блок цифровки в строке ${line + 1} не закрыт. Добавьте строку ${fence} в конце цифровки.`);
+  }
   if (header.invalid || /^[ \t]*(?:\x60{3,}|~{3,})/m.test(source)) throw unsafe();
   let text;
   if (spans[index]) {

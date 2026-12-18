@@ -55,8 +55,8 @@ test('inline set with several headings, distinct fence types, unclosed final cha
   assert.equal(note.blocks[0].heading,'1 First');
   assert.deepEqual(note.blocks.map(b=>b.closed),[true,true,false]);
   assert.deepEqual(note.links,[]);
-  assert.equal(replaceBlock(raw,note,2,'G | C'),raw.slice(0,-2)+'G | C');
-  assert.equal(parseNote(replaceBlock(raw,note,2,'G | C\n')).blocks[2].source,'G | C\n');
+  assert.throws(()=>replaceBlock(raw,note,2,'G | C'),/закры/i);
+  assert.throws(()=>replaceBlock(raw,note,2,'G | C\n'),/закры/i);
 });
 
 test('unambiguous key hints work, first chord and conflicting hints are not guesses', () => {

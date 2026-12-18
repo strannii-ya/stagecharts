@@ -22,7 +22,9 @@ async function readSong(app,file){
 }
 function linked(app,link,source){
   let path = link.target;
-  const adapted = app.metadataCache.getFirstLinkpathDest(path,source.path);
+  // A percent-encoded sharp in a Markdown path is part of the filename.
+  // A cache interpreting it as a section delimiter may return a different note.
+  const adapted = !path.includes('#') && app.metadataCache.getFirstLinkpathDest(path,source.path);
   if (isMarkdown(adapted)) return adapted;
   // During indexing, resolve only exact paths. A basename guess could open the wrong song.
   if (!path.endsWith('.md')) path+='.md';
@@ -37,22 +39,54 @@ function linked(app,link,source){
   }
   return null;
 }
+function atLine(note,line){
+  if(!Number.isInteger(line)) return -1;
+  return note.blocks.findIndex(b=>b.line<=line && line<=b.endLine);
+}
+const playable=b=>!!b?.source.trim() && !b.unclosed;
 function choice(note,heading,line){
   if (heading) {
-    const match = note.blocks.findIndex(b=>canonical(b.label) === canonical(heading) || canonical(b.heading) === canonical(heading));
-    if (match >= 0) return match;
+    // Positional display names like “Вариант 2” are not Markdown anchors.
+    const name=canonical(heading);
+    const matches=note.blocks.filter(b=>b.explicitLabel &&
+      (canonical(b.heading)===name || canonical(b.label)===name));
+    return matches.length===1 ? note.blocks.indexOf(matches[0]) : -1;
   }
-  if (Number.isInteger(line)) {
-    const i = note.blocks.findIndex(b=>b.line <= line && line <= b.line + b.source.split('\n').length+1);
-    if (i>=0) return i;
+  const selected=atLine(note,line);
+  if(selected>=0) return selected;
+  return Math.max(0,note.blocks.findIndex(playable));
+}
+// Identify arrangements by their actual headings, never by generated labels
+// or positions in the file. Ambiguous names are usable only in this session.
+const arrangements=new WeakMap();
+function arrangement(note,index){
+  if(!note.blocks[index]) return null;
+  if(!arrangements.has(note)){
+    const seen=new Set(), repeated=new Set();
+    const names=note.blocks.map(block=>{
+      const name=block.explicitLabel ? 'heading:'+canonical(block.heading||block.label) : 'main';
+      if(seen.has(name)) repeated.add(name);
+      seen.add(name);
+      return name;
+    });
+    arrangements.set(note,names.map(name=>repeated.has(name)?null:name));
   }
-  return 0;
+  return arrangements.get(note)[index];
+}
+function trackError(track){
+  const {song:{note},block,heading}=track;
+  if(note.isSetList) return 'Ссылка ведёт на другой сет-лист. Укажите песню.';
+  if(block<0) return 'Вариант «'+heading+'» не найден или заголовок повторяется. Проверьте ссылку в сет-листе.';
+  const b=note.blocks[block];
+  if(!b) return 'В заметке нет блока с аккордами.';
+  if(b.unclosed) return 'Блок в строке '+(b.line+1)+' не закрыт. Добавьте закрывающую строку в заметке.';
+  return b.source.trim()?'':'Вариант «'+b.label+'» пуст.';
 }
 function entry(song,link={},line){
-  const {note} = song;
-  const block=choice(note,link.heading,line);
-  return {song,block,title:link.alias||song.title,
-    error:!note.blocks.length?'В заметке нет блока с аккордами.':''};
+  const block=choice(song.note,link.heading,line);
+  const track={song,block,heading:link.heading,title:link.alias||song.title};
+  track.error=trackError(track);
+  return track;
 }
 const batchSize=8;
 const folderFiles=folder=>folder.children.filter(isMarkdown)
@@ -72,9 +106,8 @@ async function folderNeighbors(app,current,cancelled=()=>false){
       if(cancelled()) return null;
       try {
         const song=await readSong(app,file);
-        const block=song.note.blocks.findIndex(b=>b.source.trim());
-        if(block<0 || file.parent!==folder) return null;
-        return {...entry(song),block};
+        const track=entry(song);
+        return track.error || file.parent!==folder ? null : track;
       } catch {
         return null;
       }
@@ -124,16 +157,22 @@ async function defaultSet(app,folder,current,mode,line){
   try {source=await readSong(app,file);} catch {return null;}
   if(!source.note.isSetList || !source.note.listRows.length) return null;
   const items=playlistItems(app,source);
-  const startIndex=current ? items.findIndex(item=>item.file===current.file) : 0;
-  if(startIndex<0) return null;
+  if(current && !items.some(item=>item.file===current.file)) return null;
   const tracks=await loadTracks(app,items,false,current);
-  if(!tracks.some(t=>!t.error)) return null;
-  // A specific block chosen in the original note wins over the set's default.
-  if(current && Number.isInteger(line)){
-    const selected=choice(current.note,'',line);
-    const block=current.note.blocks[selected];
-    if(block.line<=line && line<=block.line+block.source.split('\n').length+1)
-      tracks[startIndex].block=selected;
+  let startIndex=0;
+  if(current){
+    // Prefer an explicit occurrence of this arrangement over a different
+    // version of the same song. Never repair a broken anchor by guessing.
+    const selected=atLine(current.note,line);
+    const valid=t=>t.song===current && t.block>=0;
+    startIndex=tracks.findIndex(t=>valid(t) && (selected>=0 ? t.block===selected : !t.error));
+    if(startIndex<0 && selected>=0) startIndex=tracks.findIndex(t=>valid(t) && !t.error && !t.heading);
+    if(startIndex<0) return null;
+    if(selected>=0){
+      const track=tracks[startIndex];
+      track.block=selected;
+      track.error=trackError(track);
+    }
   }
   return {target:file,mode,line,id:'note:'+file.path,title:source.title,kind:'set',
     source,tracks,startIndex,fromSong:!!current};
@@ -143,7 +182,10 @@ async function loadSet(app,target,mode='open',line){
   const source=isFolder ? null : await readSong(app,target);
   const meta={target,mode,line,id:(isFolder?'folder:':'note:')+target.path,
     title:isFolder ? target.name||'Все песни' : source.title};
-  if((mode==='folder' || mode==='open' || mode==='single') && (isFolder || source.note.blocks.length)){
+  if(mode==='edit' && source?.note.isSetList)
+    throw Error('Это сет-лист. Откройте его на сцене и выберите «Сет-лист» внизу для правки списка.');
+  const editBlock=mode==='edit' && source && atLine(source.note,line)>=0;
+  if((mode==='folder' || mode==='open' || mode==='single' || editBlock) && (isFolder || source.note.blocks.length)){
     const selected=await defaultSet(app,isFolder?target:target.parent,source,mode,line);
     if(selected) return selected;
   }
@@ -152,11 +194,7 @@ async function loadSet(app,target,mode='open',line){
     return {...meta,kind:'single',tracks:[entry(source,{},line)]};
   }
   const items=isFolder ? folderFiles(target).map(file=>({file})) : playlistItems(app,source);
-  let tracks=await loadTracks(app,items,isFolder);
-  if(mode==='all'){
-    tracks=tracks.filter(t=>t.song?.note.blocks.some(b=>b.source.trim()));
-    for(const t of tracks) t.block=t.song.note.blocks.findIndex(b=>b.source.trim());
-  }
+  const tracks=await loadTracks(app,items,isFolder);
   if(!tracks.length && mode!=='new-set') throw Error(isFolder?'В этой папке нет заметок с цифровками.':'Добавьте в сет-лист ссылки на песни, каждую с новой строки.');
   return {...meta,kind:isFolder?'folder':'set',tracks,source};
 }
@@ -170,10 +208,10 @@ async function loadTracks(app,items,isFolder,current){
       try {
         if (!cache.has(file.path)) cache.set(file.path,readSong(app,file));
         const song=await cache.get(file.path);
-        if (isFolder && !song.note.blocks.length) return null;
-        return entry(song,link);
+        const track=entry(song,link);
+        return isFolder && track.error ? null : track;
       } catch(error) {
-        return {title:link?.alias||file.basename,error:'Не удалось открыть заметку. '+error.message};
+        return isFolder ? null : {title:link?.alias||file.basename,error:'Не удалось открыть заметку. '+error.message};
       }
     }));
     tracks.push(...batch.filter(Boolean));
@@ -189,6 +227,7 @@ function updateEditor(editor,oldText,next){
 }
 async function saveSong(app,song,block,source,key){
   const {text,note}=song;
+  if(note.isSetList) throw Error('Выберите заметку с песней. Это сет-лист.');
   const next=replaceBlock(text,note,block,source,block===0?key:note.key);
   await saveNote(app,song,next);
 }
@@ -213,4 +252,4 @@ async function saveNote(app,song,next,conflictError=conflict){
   song.note=parseNote(next,file.basename);
   song.title=song.note.title||file.basename;
 }
-module.exports = {isMarkdown,loadSet,folderNeighbors,saveSong,saveNote,readSong,linked,entry,defaultLists,playlistFiles};
+module.exports = {choice,arrangement,trackError,playable,isMarkdown,loadSet,folderNeighbors,saveSong,saveNote,readSong,linked,entry,defaultLists,playlistFiles};

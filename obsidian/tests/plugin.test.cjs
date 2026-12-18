@@ -33,7 +33,7 @@ const source=path.resolve(__dirname,'../..');
 const load=(name,resolve)=>{const m={exports:{}};new Function('module','require',fs.readFileSync(path.join(source,name),'utf8'))(m,resolve);return m.exports};
 function standalone(){
   const core={};
-  for(const file of ['score.js','bars.js'])new Function('globalThis',fs.readFileSync(path.join(source,file),'utf8').replaceAll('window.scrollBy(0,','chart.scrollBy(0,'))(core);
+  for(const file of ['score.js','bars.js'])new Function('globalThis',fs.readFileSync(path.join(source,file),'utf8'))(core);
   const api=load('obsidian/editor.js',name=>name==='obsidian'?obsidian:core);
   return {...api,...core};
 }

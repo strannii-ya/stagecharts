@@ -1,7 +1,8 @@
 'use strict';
 const {Modal,Notice,setIcon} = require('obsidian');
 const {Score} = require('./core');
-const {saveSong,folderNeighbors,loadSet,playlistFiles} = require('./songs');
+const {saveSong,folderNeighbors,loadSet,playlistFiles,arrangement,trackError,playable} = require('./songs');
+const {Transpositions}=require('./transposition');
 const {playlistDraft,canEditList}=require('./playlists');
 const {mountPlaylistEditor}=require('./playlist-editor');
 const {mountEditor} = require('./editor');
@@ -85,6 +86,22 @@ function navigation(stage,view,player) {
   });
 }
 
+// On changing concerts, follow the arrangement even when it has moved
+// within the note. Scroll is only meaningful when the same music remains.
+function matchTrack(current,next){
+  const song=current.song, old=song?.note.blocks[current.block];
+  const candidates=next.tracks.filter(t=>song && t.song?.file===song.file);
+  if(!candidates.length) return {index:0,same:false};
+  const note=candidates[0].song.note;
+  const id=old && arrangement(song.note,current.block);
+  const block=id ? note.blocks.findIndex((_,i)=>arrangement(note,i)===id) :
+    old && song.text===candidates[0].song.text ? current.block : -1;
+  if(next.kind==='folder' && playable(note.blocks[block])) candidates[0].block=block;
+  const match=candidates.find(t=>!t.error && t.block===block);
+  const selected=match || candidates.find(t=>!t.error) || candidates[0];
+  return {index:next.tracks.indexOf(selected),same:!!match && old.source===note.blocks[block].source};
+}
+
 class Stage extends Modal {
   constructor(plugin,set){
     super(plugin.app);
@@ -100,7 +117,8 @@ class Stage extends Modal {
     this.suppressClickUntil=0;
     this.pageFrame=null;
     this.theme=themes.includes(d.theme)?d.theme:'auto';
-    this.expanded=false;
+    this.expanded=d.expanded===true;
+    this.transpositions=new Transpositions(d);
     this.focusMode=false;
     this.overlay=null;
     this.editing=null;
@@ -213,13 +231,12 @@ class Stage extends Modal {
   }
   get track(){return this.set.tracks[this.idx];}
   get block(){return this.track.song?.note.blocks[this.track.block];}
-  shiftId(track=this.track){
-    const path=track.song?.file.path;
-    const id=this.fromSong && this.set.kind!=='set'?'note:'+path:this.set.id;
-    return JSON.stringify([id,path,track.block]);
+  get canEdit(){
+    const t=this.track;
+    return !this.focusMode && t.song && !t.song.note.isSetList && t.block>=0 && !this.block?.unclosed;
   }
   shift(track=this.track){
-    return clamp(this.plugin.data.shifts?.[this.shiftId(track)],-12,12,0);
+    return this.transpositions.get(this.set,track);
   }
   keyLabel(track=this.track){
     const original=track.song?.note.blocks[track.block]?.key;
@@ -268,7 +285,7 @@ class Stage extends Modal {
     return this.set.kind==='set'?'Сет-лист':'Песни в папке';
   }
   get appearance(){
-    return {...viewSettings(this),theme:this.theme};
+    return {...viewSettings(this),theme:this.theme,expanded:this.expanded};
   }
   paint(holder){
     const prefs={...this.plugin.data,...this.appearance};
@@ -290,12 +307,16 @@ class Stage extends Modal {
     this.pages=box(stage,'pages');
     const page=this.page=box(this.pages,'page');
     const header=box(page,'header');
-    if (!this.focusMode) button(header,'Выйти','x',()=>this.close());
+    if (!this.focusMode) button(header,'Выйти','x',()=>{
+      const file=t.song?.file || this.set.source?.file;
+      return file ? this.openSource(file) : this.close();
+    });
     const label=box(header,'song-title');
     label.setAttribute('aria-live','polite');
     const {artist,title}=trackHeading(t);
     if(artist) add(label,'span','artist',artist).title=artist;
     add(label,'strong','song',title).title=title;
+    if(this.focusMode && this.shift()) box(header,'live-key',this.keyLabel(t));
     if (this.focusMode) {
       this.headerCounter=add(header,'button','counter');
       this.headerCounter.type='button';
@@ -306,13 +327,13 @@ class Stage extends Modal {
       this.updateHeaderCounter();
     } else {
       this.headerCounter=null;
-      if (t.song) button(header,'Редактировать','pencil',()=>this.edit(),'edit-action');
+      if (this.canEdit) button(header,'Редактировать','pencil',()=>this.edit(),'edit-action');
       button(header,'Тональность и вид','settings',()=>this.options(),'settings');
     }
     const view=this.view=box(page,'reader');view.tabIndex=0;
     navigation(stage,view,this);
     const score=box(view,'score');
-    if (t.song?.note.blocks.length>1) {
+    if (this.block && t.song.note.blocks.length>1) {
       const title=this.block.label+' · '+(t.block+1)+'/'+t.song.note.blocks.length;
       if (!this.focusMode) {
         const choice=button(score,'Выбрать блок','layers',()=>this.variants(),'version');
@@ -323,7 +344,12 @@ class Stage extends Modal {
     if (t.error || !this.block?.source.trim()) {
       const empty=box(score,'empty');
       box(empty,'empty-h',t.error||'Пока нет аккордов');
-      if (t.song) button(empty,'Добавить цифровку','plus',()=>this.edit(),'primary',true);
+      if(this.canEdit) button(empty,'Добавить цифровку','plus',()=>this.edit(),'primary',true);
+      else if(!this.focusMode){
+        if(t.block<0 && this.set.kind==='set')
+          button(empty,'Открыть список','file-text',()=>this.openSource(this.set.target),'primary',true);
+        else if(t.song) button(empty,'Открыть заметку','file-text',()=>this.openSource(),'primary',true);
+      }
     } else {
       this.paint(box(score,'paper'));
     }
@@ -380,7 +406,7 @@ class Stage extends Modal {
     return panel;
   }
   dismissSheet(){
-    if(this.dismissEditor?.()) return;
+    if(this.dismissEditor?.(true)) return;
     if(this.dismissEditor && this.set.mode==='new-set') return this.shutdown();
     this.hideSheet();
   }
@@ -399,7 +425,7 @@ class Stage extends Modal {
     const panel=summary.parentElement, set=this.set;
     const folder=set.kind==='folder'?set.target:set.target.parent;
     const closed=()=>this.done || !panel.isConnected || this.set!==set;
-    const files=known || await playlistFiles(this.app,folder,this.initialList,closed);
+    const files=known || await playlistFiles(this.app,folder,set.kind==='set'?set.target:this.initialList,closed);
     if(closed() || !files.length) return;
     const selected=set.kind==='set'?set.target.path:'';
     const select=add(summary,'select','playlist-select');
@@ -419,12 +445,8 @@ class Stage extends Modal {
         const next=await loadSet(this.app,file || folder,file?'select-set':'all');
         if(closed()) return;
         if(file && next.kind!=='set') throw Error('В этой заметке больше нет сет-листа.');
-        const current=this.track.song?.file;
-        const match=next.tracks.findIndex(t=>current && t.song?.file===current);
-        const index=match<0?0:match;
-        if(!file && match>=0 && next.tracks[index].song.note.blocks[this.track.block]?.source.trim())
-          next.tracks[index].block=this.track.block;
-        const top=match>=0 && this.track.block===next.tracks[index].block?this.view.scrollTop:0;
+        const {index,same}=matchTrack(this.track,next);
+        const top=same?this.view.scrollTop:0;
         this.hideSheet();
         this.set=next;this.idx=index;
         this.render(top);
@@ -454,6 +476,9 @@ class Stage extends Modal {
     input.type='search';input.placeholder='Найти песню или исполнителя';
     input.setAttribute('aria-label','Найти песню или исполнителя');
     const list=box(panel,'entries');
+    const search=value=>value.normalize('NFC').toLowerCase().replaceAll('ё','е').trim();
+    const terms=this.set.tracks.map(t=>search([t.title,t.song?.title,t.song?.file.basename,
+      t.song?.note.artist,t.song?.note.blocks[t.block]?.label,t.heading].filter(Boolean).join(' ')));
     const rows=this.set.tracks.map((t,i)=>{
       const b=button(list,t.title,null,()=>this.jump(i),'entry');
       b.replaceChildren();
@@ -466,8 +491,8 @@ class Stage extends Modal {
     });
     const nothing=box(list,'subhead','Совпадений нет');nothing.hidden=true;
     input.oninput=()=>{
-      const query=input.value.toLowerCase().trim();
-      rows.forEach((r,i)=>r.hidden=!(this.set.tracks[i].title.toLowerCase().includes(query)||String(i+1)===query));
+      const query=search(input.value), words=query.split(/\s+/);
+      rows.forEach((r,i)=>r.hidden=!(words.every(word=>terms[i].includes(word))||(/^\d+$/.test(query) && Number(query)===i+1)));
       nothing.hidden=rows.some(r=>!r.hidden);
     };
     input.onkeydown=e=>{if(e.key==='Enter') rows.find(r=>!r.hidden)?.click();};
@@ -497,7 +522,9 @@ class Stage extends Modal {
     const list=box(panel,'entries');
     this.track.song.note.blocks.forEach((b,i)=>{
       const btn=button(list,b.label,null,()=>{
-        this.hideSheet(); this.track.block=i; this.render();
+        this.hideSheet(); this.track.block=i;
+        this.track.error=trackError(this.track);
+        this.render();
       },'entry');
       btn.setAttribute('aria-current',String(i===this.track.block));
       btn.replaceChildren();
@@ -545,11 +572,9 @@ class Stage extends Modal {
       };
       draw();return {caption,draw};
     };
-    if(this.block){
+    if(playable(this.block)){
       const setShift=n=>{
-        const data=this.plugin.data;
-        if (!data.shifts || typeof data.shifts!=='object' || Array.isArray(data.shifts)) data.shifts={};
-        if(n) data.shifts[this.shiftId()]=n;else delete data.shifts[this.shiftId()];
+        this.transpositions.set(this.set,this.track,n);
         if (info) info.textContent=hint(n);
       };
       const hint=n=>original?'Исходная '+pretty(original)+' · '+delta(n)+' пт':delta(n)+' пт · задайте тональность в редакторе';
@@ -557,7 +582,9 @@ class Stage extends Modal {
       const trans=stepper(original?'Тональность':'Транспозиция','Ниже на полтона','Выше на полтона',()=>this.shift(),-12,12,setShift,n=>pretty(Score.transposeKey(original,n))||delta(n));
       info=add(trans.caption,'span','sample',hint(this.shift()));
       const reset=box(body,'reset');
-      box(reset,'hint',this.set.kind==='single'?'Только для показа':'Только для этой песни в сете');
+      const temporary=arrangement(this.track.song.note,this.track.block)===null;
+      box(reset,'hint',temporary?'До закрытия сета. Для сохранения дайте варианту уникальный заголовок.':
+        this.set.kind==='set'?'Только для этой песни в сете':'Для песни вне сет-листов');
       button(reset,'Сбросить',null,()=>{setShift(0);trans.draw();preview();},'plain');
     }
     const redraw=[];
@@ -665,16 +692,23 @@ class Stage extends Modal {
     resetView.title='Размеры, шрифт, интервал, линии, раскраска и такты';
     if (this.track.song) button(body,'Открыть заметку','file-text',()=>{this.hideSheet();this.openSource();},'source',true);
   }
-  openSource(file=this.track.song?.file){
-    if (!file) return;
+  async openSource(file=this.track.song?.file){
+    if (!file || this.done || this.editing) return;
     this.shutdown();
-    if (file.path!==this.app.workspace.getActiveFile()?.path) {
-      this.app.workspace.getLeaf('tab').openFile(file).catch(()=>new Notice('Заметку открыть не удалось.'));
-    }
+    const {workspace,vault}=this.app;
+    if(file===workspace.getActiveFile()) return;
+    try {
+      if(vault.getAbstractFileByPath(file.path)!==file) throw Error();
+      const existing=workspace.getLeavesOfType('markdown').find(leaf=>leaf.view?.file===file);
+      if(existing && workspace.revealLeaf && workspace.setActiveLeaf){
+        await workspace.revealLeaf(existing);
+        workspace.setActiveLeaf(existing,{focus:true});
+      }else await workspace.getLeaf(false).openFile(file);
+    } catch {new Notice('Не удалось открыть заметку «'+file.basename+'».');}
   }
   edit(initial){
     const t=this.track;
-    if (!t.song || this.editing) return;
+    if (!this.canEdit || this.editing) return;
     this.stopPageTurn();
     const b=this.block;
     const pos=this.view.scrollTop;
@@ -683,14 +717,16 @@ class Stage extends Modal {
     const originalKey=b?.key??t.song.note.key??'';
     const prefs=this.plugin.data;
     this.editing=mountEditor(this.root,{
-      source:b?.source||'',title:t.title+(t.song.note.blocks.length>1?' · '+b.label:''),
+      source:b?.source||'',
+      title:(this.shift()?'Оригинал · показ '+delta(this.shift())+' · ':'')+t.title+(t.song.note.blocks.length>1?' · '+b.label:''),
       key:originalKey,keyLocked:t.block>0,
       layout:{columns:this.cols,fontSize:this.size},
       parts:{prefs,initial},
       onCancel:()=>this.set.mode==='edit' && this.firstEdit ? this.shutdown() : back(),
       onSave:async(source,key)=>{
         if(source!==b?.source || key!==originalKey) await saveSong(this.app,t.song,t.block,source,key);
-        for (const copy of this.set.tracks) if (copy.song===t.song) copy.error='';
+        if(this.done) return;
+        for (const copy of this.set.tracks) if (copy.song===t.song) copy.error=trackError(copy);
         back();
         new Notice('Цифровка сохранена');
       }
