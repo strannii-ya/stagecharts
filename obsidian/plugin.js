@@ -3,6 +3,7 @@ const {Plugin, Notice, setIcon, MarkdownRenderChild} = require('obsidian');
 const {Score} = require('./core');
 const {isMarkdown,loadSet} = require('./songs');
 const {Stage} = require('./stage');
+const {parseNote,setProperty}=require('./notation');
 const {decorate,viewSettings}=require('./appearance');
 
 module.exports = class Stagecharts extends Plugin {
@@ -19,11 +20,12 @@ module.exports = class Stagecharts extends Plugin {
       const file=this.app.workspace.getActiveFile();
       const editor=this.app.workspace.activeEditor;
       const line=editor?.file===file ? editor.editor?.getCursor()?.line : undefined;
-      return this.launch(mode==='folder'?file?.parent:file,mode,line);
+      return this.launch(mode==='folder' || mode==='new-set'?file?.parent:file,mode,line);
     };
     this.addRibbonIcon('music','Цифровки · Открыть на сцене',()=>current());
     this.addCommand({id:'open',name:'Открыть песню или сет-лист',icon:'music',callback:()=>current()});
     this.addCommand({id:'folder',name:'Играть папку по порядку',icon:'list-music',callback:()=>current('folder')});
+    this.addCommand({id:'new-set',name:'Создать сет-лист из папки',icon:'list-plus',callback:()=>current('new-set')});
     this.addCommand({id:'edit',name:'Создать или изменить цифровку',icon:'pencil',callback:()=>current('edit')});
     this.registerEvent(this.app.workspace.on('file-menu',(menu,file)=>{
       const folder = Array.isArray(file.children);
@@ -31,23 +33,29 @@ module.exports = class Stagecharts extends Plugin {
       menu.addItem(item=>item.setIcon(folder?'list-music':'music')
         .setTitle(folder?'Цифровки · Играть папку':'Цифровки · Открыть на сцене')
         .onClick(()=>this.launch(file,folder?'folder':'open')));
+      if(folder) menu.addItem(item=>item.setIcon('list-plus')
+        .setTitle('Цифровки · Создать сет-лист из папки')
+        .onClick(()=>this.launch(file,'new-set')));
     }));
     // Reading view can launch a legacy chart or a named set even if Ribbon is hidden.
     // Leave the actual code block and its renderer (e.g. Chord Sheets) untouched.
     this.registerMarkdownPostProcessor((el,ctx)=>{
       if (!ctx.sourcePath || el.querySelector('.stc-launch, .stc-inline')) return;
-      const isList=/(?:сет|тр[еэ]к)[\s_–—-]*лист|(?:set|track)[\s_-]*list/i.test(ctx.sourcePath.split('/').pop());
-      // Skip ordinary prose before asking Obsidian for the full note text.
-      if (!el.querySelector('pre, .block-language-chords, .block-language-chord, .block-language-chordsheet, .block-language-chordsheets') &&
-          !(isList && el.querySelector('ol, ul'))) return;
+      if (!el.querySelector('pre, .block-language-chords, .block-language-chord, .block-language-chordsheet, .block-language-chordsheets, ol, ul, a.internal-link')) return;
       const info=ctx.getSectionInfo?.(el);
       if (!info || typeof info.text!=='string') return;
       const line=info.lineStart;
       const rows=info.text.split('\n');
       const first=rows[line]||'';
       const chart=/^\s*(?:\x60{3,}|~{3,})\s*(?:chords?|chordsheets?)(?:\s|$)/i.test(first);
-      const isLink=/^\s*(?:\d+[.)]|[-*+])\s+(?:\[\[|\[[^\]]+\]\((?!\w+:))/;
-      if (!chart && !(isList && isLink.test(first) && rows.findIndex(row=>isLink.test(row))===line)) return;
+      if (!chart) {
+        // Metadata may still be indexing after an edit. Use the same source
+        // parser as playback, and only add one button at the first song.
+        if(!/^\s*(?:(?:[-*+]|\d+[.)]?)\s*)?\[/.test(first)) return;
+        const note=parseNote(info.text,ctx.sourcePath.split('/').pop());
+        if (note.blocks.length || !(note.isSetList || setProperty(ctx.frontmatter?.stagecharts)) ||
+            note.listRows[0]?.line!==line) return;
+      }
       const file=this.app.vault.getAbstractFileByPath(ctx.sourcePath);
       if (!isMarkdown(file)) return;
       const b=el.ownerDocument.createElement('button');
@@ -108,7 +116,7 @@ module.exports = class Stagecharts extends Plugin {
       const set=await loadSet(this.app,file,mode,line);
       if (request!==this.request) return;
       if (inlineSource!==undefined) {
-        const t=set.tracks[0], blocks=t.song.note.blocks;
+        const t=set.tracks[set.startIndex??0], blocks=t.song.note.blocks;
         const matches=blocks.map((b,i)=>b.source.trim()===inlineSource.trim()?i:-1).filter(i=>i!==-1);
         if (matches.length===1) t.block=matches[0];
         else if (line===undefined || !matches.includes(t.block))

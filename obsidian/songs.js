@@ -1,9 +1,8 @@
 'use strict';
-const {parseNote,replaceBlock} = require('./notation');
+const {parseNote,replaceBlock,isDefaultName,setProperty,setName} = require('./notation');
 const collator = new Intl.Collator('ru', {numeric:true,sensitivity:'base'});
 const canonical = value => String(value || '').normalize('NFC').toLowerCase().trim();
 const isMarkdown = file => file && file.extension?.toLowerCase() === 'md';
-const clean = name => name.replace(/^\d{1,3}[.)]?\s+(?=\S)/,'');
 const conflict = () => new Error('Заметка изменилась. Скопируйте правки из «Текста» и откройте цифровку заново.');
 function sourceEditor(app,file){
   for (const leaf of app.workspace.getLeavesOfType('markdown')) {
@@ -19,7 +18,7 @@ async function readSong(app,file){
   const editor = sourceEditor(app,file);
   const text = editor ? editor.getValue() : disk;
   const note = parseNote(text,file.basename);
-  return {file,text,disk,note,title:clean(note.title || file.basename)};
+  return {file,text,disk,note,title:note.title || file.basename};
 }
 function linked(app,link,source){
   let path = link.target;
@@ -84,17 +83,86 @@ async function folderNeighbors(app,current,cancelled=()=>false){
   }
   return cancelled() || active.parent!==folder || !tracks.includes(current) ? [current] : tracks;
 }
-async function loadSet(app,target,mode='open',line){
-  const isFolder = Array.isArray(target.children);
-  const origin = isFolder ? null : await readSong(app,target);
-  const meta = {target,mode,line, id:(isFolder?'folder:':'note:')+target.path,
-    title:isFolder ? target.name||'Все песни' : origin.title};
-  if (origin && (mode==='edit' || mode==='single' || origin.note.blocks.length || !origin.note.links.length)){
-    return {...meta,kind:'single',tracks:[entry(origin,{},line)]};
+// Only a reserved basename changes folder navigation. Other gigs are always opt-in.
+function defaultLists(folder){
+  return folder.children.filter(f=>isMarkdown(f) && isDefaultName(f.basename));
+}
+// Discover sibling concerts only while the queue is visible. An indexed
+// chart or ordinary note needs no disk read. Check live text during indexing.
+async function playlistFiles(app,folder,active,cancelled){
+  const files=folderFiles(folder), found=[];
+  for(let i=0;i<files.length && !cancelled();i+=batchSize){
+    const matches=await Promise.all(files.slice(i,i+batchSize).map(async file=>{
+      if(file===active) return file;
+      try {
+        if(file.stat?.size>2*1024*1024) return null;
+        const meta=app.metadataCache.getFileCache?.(file), editor=sourceEditor(app,file);
+        if(!editor && meta?.sections && !setName(file.basename) &&
+           !Object.entries(meta.frontmatter||{}).some(([k,v])=>k.toLowerCase()==='stagecharts' && setProperty(v))) return null;
+        const text=editor?.getValue() ?? await app.vault.cachedRead(file);
+        const note=parseNote(text,file.basename);
+        return note.isSetList && note.listRows.length ? file : null;
+      } catch {return null;}
+    }));
+    found.push(...matches.filter(Boolean));
   }
-  const items = isFolder ? folderFiles(target).map(file=>({file})) :
-    origin.note.links.map(link=>({link,file:linked(app,link,target)}));
-  const cache = new Map(), tracks=[];
+  return found;
+}
+function playlistItems(app,source){
+  const {file,note}=source;
+  // Preserve manual launch of older unmarked link notes.
+  const links=note.isSetList ? note.listRows.flatMap(row=>row.links) : note.links;
+  return links.map(link=>({link,file:linked(app,link,file)}));
+}
+async function defaultSet(app,folder,current,mode,line){
+  // More than one reserved filename is ambiguous. Never choose a gig by
+  // accident based on the order returned by the file system.
+  const lists=defaultLists(folder);
+  if(lists.length!==1 || lists[0]===current?.file) return null;
+  const [file]=lists;
+  let source;
+  try {source=await readSong(app,file);} catch {return null;}
+  if(!source.note.isSetList || !source.note.listRows.length) return null;
+  const items=playlistItems(app,source);
+  const startIndex=current ? items.findIndex(item=>item.file===current.file) : 0;
+  if(startIndex<0) return null;
+  const tracks=await loadTracks(app,items,false,current);
+  if(!tracks.some(t=>!t.error)) return null;
+  // A specific block chosen in the original note wins over the set's default.
+  if(current && Number.isInteger(line)){
+    const selected=choice(current.note,'',line);
+    const block=current.note.blocks[selected];
+    if(block.line<=line && line<=block.line+block.source.split('\n').length+1)
+      tracks[startIndex].block=selected;
+  }
+  return {target:file,mode,line,id:'note:'+file.path,title:source.title,kind:'set',
+    source,tracks,startIndex,fromSong:!!current};
+}
+async function loadSet(app,target,mode='open',line){
+  const isFolder=Array.isArray(target.children);
+  const source=isFolder ? null : await readSong(app,target);
+  const meta={target,mode,line,id:(isFolder?'folder:':'note:')+target.path,
+    title:isFolder ? target.name||'Все песни' : source.title};
+  if((mode==='folder' || mode==='open' || mode==='single') && (isFolder || source.note.blocks.length)){
+    const selected=await defaultSet(app,isFolder?target:target.parent,source,mode,line);
+    if(selected) return selected;
+  }
+  if(source && (mode==='edit' || mode==='single' || source.note.blocks.length ||
+     (!source.note.isSetList && !source.note.links.length))){
+    return {...meta,kind:'single',tracks:[entry(source,{},line)]};
+  }
+  const items=isFolder ? folderFiles(target).map(file=>({file})) : playlistItems(app,source);
+  let tracks=await loadTracks(app,items,isFolder);
+  if(mode==='all'){
+    tracks=tracks.filter(t=>t.song?.note.blocks.some(b=>b.source.trim()));
+    for(const t of tracks) t.block=t.song.note.blocks.findIndex(b=>b.source.trim());
+  }
+  if(!tracks.length && mode!=='new-set') throw Error(isFolder?'В этой папке нет заметок с цифровками.':'Добавьте в сет-лист ссылки на песни, каждую с новой строки.');
+  return {...meta,kind:isFolder?'folder':'set',tracks,source};
+}
+async function loadTracks(app,items,isFolder,current){
+  const cache=new Map(), tracks=[];
+  if(current) cache.set(current.file.path,current);
   // Preload for stage use. Preserve order and repeated links, including missing songs.
   for(let i=0;i<items.length;i+=batchSize){
     const batch=await Promise.all(items.slice(i,i+batchSize).map(async({link,file})=>{
@@ -110,8 +178,7 @@ async function loadSet(app,target,mode='open',line){
     }));
     tracks.push(...batch.filter(Boolean));
   }
-  if (!tracks.length) throw Error('В этой папке нет заметок с цифровками. Откройте папку с песнями или заметку с треклистом.');
-  return {...meta,kind:isFolder?'folder':'set',tracks};
+  return tracks;
 }
 // One undo step in a live note, without replacing the entire editor buffer.
 function updateEditor(editor,oldText,next){
@@ -121,25 +188,29 @@ function updateEditor(editor,oldText,next){
   editor.replaceRange(next.slice(start,tail),editor.offsetToPos(start),editor.offsetToPos(end));
 }
 async function saveSong(app,song,block,source,key){
-  const {file,text,note,disk}=song;
+  const {text,note}=song;
   const next=replaceBlock(text,note,block,source,block===0?key:note.key);
+  await saveNote(app,song,next);
+}
+async function saveNote(app,song,next,conflictError=conflict){
+  const {file,text,disk}=song;
   if (next===text) return;
-  if (app.vault.getAbstractFileByPath(file.path)!==file) throw conflict();
+  if (app.vault.getAbstractFileByPath(file.path)!==file) throw conflictError();
   const latest=await app.vault.read(file);
   const editor=sourceEditor(app,file);
   const equivalent = (a,b) => a===b || a.replace(/\r\n/g,'\n')===b.replace(/\r\n/g,'\n');
   if (editor) {
-    if (editor.getValue()!==text || (!equivalent(latest,text) && latest!==disk)) throw conflict();
+    if (editor.getValue()!==text || (!equivalent(latest,text) && latest!==disk)) throw conflictError();
     updateEditor(editor,text,next);
   } else {
     await app.vault.process(file,current=>{
-      if (!equivalent(current,text)) throw conflict();
+      if (!equivalent(current,text)) throw conflictError();
       return current.includes('\r\n') ? next.replace(/\r?\n/g,'\r\n') : next;
     });
   }
   song.text=next;
   song.disk=editor?latest:next;
   song.note=parseNote(next,file.basename);
-  song.title=clean(song.note.title||file.basename);
+  song.title=song.note.title||file.basename;
 }
-module.exports = {isMarkdown,loadSet,folderNeighbors,saveSong};
+module.exports = {isMarkdown,loadSet,folderNeighbors,saveSong,saveNote,readSong,linked,entry,defaultLists,playlistFiles};

@@ -23,7 +23,7 @@ function readHeader(lines) {
   if (end < 0) return {...header, invalid:true};
   header.end = end + 1;
   for (const line of lines.slice(1,end)) {
-    const m = /^(['"]?)(title|artist|key|stagecharts-key)\1[ \t]*:[ \t]*/i.exec(line.raw);
+    const m = /^(['"]?)(title|artist|key|stagecharts-key|stagecharts)\1[ \t]*:[ \t]*/i.exec(line.raw);
     if (!m) continue;
     const name = m[2].toLowerCase();
     const value = line.raw.slice(m[0].length);
@@ -34,7 +34,7 @@ function readHeader(lines) {
       try { scalar = JSON.parse(token); } catch { scalar = undefined; }
     } else if (/^'.*'$/.test(token)) scalar = token.slice(1,-1).replace(/''/g, "'");
     else if (/^[|>&*!#\[{]/.test(token)) scalar = undefined;
-    if (name === 'title' || name === 'artist') {
+    if (name === 'title' || name === 'artist' || name === 'stagecharts') {
       if (typeof scalar === 'string') header[name] = scalar.trim();
       continue;
     }
@@ -88,6 +88,7 @@ function prose(raw, state) {
 }
 
 function linksIn(line, links) {
+  let first;
   const re = /\[\[([^\[\]|]+)(?:\|([^\]]*))?\]\]|\[([^\[\]]*)\]\((<[^>]+>|[^()]+)\)/g;
   for (const match of line.matchAll(re)) {
     if (match.index && /[!\\]/.test(line[match.index-1])) continue;
@@ -100,8 +101,20 @@ function linksIn(line, links) {
     const target = file.trim();
     if (!target || /^(?:[a-z][\w+.-]*:|\/\/)/i.test(target) ||
         /\.(?:pdf|png|jpe?g|webp|heic|gif|svg|mp[34]|m4a|wav|aiff?|flac|ogg|mov|zip|canvas)$/i.test(target)) continue;
-    links.push({target, alias:(match[2] || match[3] || '').trim(), heading:anchor.join('#').trim()});
+    const link={target, alias:(match[2] || match[3] || '').trim(), heading:anchor.join('#').trim()};
+    if (!first) first={index:match.index, raw:match[0]};
+    links.push(link);
   }
+  return first;
+}
+
+// Optional position labels belong to their slots. Keep the original Markdown
+// link (including its alias / arrangement) and trailing notes with the song.
+const positionPrefix=/^[ \t]*(?:(?:[-*+]|\d+[.)]?)[ \t]*)?(?=\[)/;
+const setProperty=value=>typeof value==='string' && /^(?:set|play)list$/i.test(value.trim());
+const setName=name=>/(?:сет|тр[еэ]к|плей)[\s_–—-]*лист|(?:set|track|play)[\s_–—-]*list/i.test(name);
+function isDefaultName(name){
+  return ['сетлист','setlist','плейлист','playlist'].includes(name.toLowerCase().replace(/[\s_–—-]/g,''));
 }
 
 function explicitKey(text) {
@@ -137,7 +150,7 @@ function parseNote(text, basename = '') {
   const eol = lines[0]?.eol || '\n';
   const header = readHeader(lines);
   if (header.end) header.afterOpening = lines[1].start;
-  const blocks = [], spans = [], links = [], state = {close:''};
+  const blocks = [], spans = [], links = [], listRows = [], state = {close:''};
   let previous = '', mainHeading = '', incomplete = !!header.invalid;
   for (let i=header.end; i<lines.length; i++) {
     const open = lines[i], q = quote(open.raw);
@@ -145,7 +158,13 @@ function parseNote(text, basename = '') {
     if (!m || (m[2][0] === '\x60' && m[3].includes('\x60'))) {
       const line = prose(q.value,state).trim();
       if (line) {
-        linksIn(line,links);
+        const startIndex=links.length;
+        const first=linksIn(line,links);
+        const prefix=first && open.raw.match(positionPrefix)?.[0];
+        if (prefix!==undefined && first.index===prefix.trimStart().length && open.raw.startsWith(first.raw,prefix.length)) {
+          listRows.push({links:links.slice(startIndex), line:i, prefix, body:open.raw.slice(prefix.length),
+            start:open.start, end:open.start+open.raw.length, eol:open.eol});
+        }
         if (!mainHeading && /^#\s+/.test(line)) mainHeading = line.slice(1).trim();
         previous = line;
       }
@@ -185,7 +204,8 @@ function parseNote(text, basename = '') {
   }
   const title = header.title || basename.replace(/^\d{1,3}[.)]?\s+(?=\S)/,'').trim() || mainHeading || 'Без названия';
   const key = header.key ?? blocks[0]?.key ?? '';
-  const note = {title, key, blocks, links};
+  const note = {title, key, blocks, links, listRows,
+    isSetList:!blocks.length && (setProperty(header.stagecharts) || setName(basename))};
   if (header.artist) note.artist=header.artist;
   snapshots.set(note,{text, bom, eol, header, spans, key, incomplete:incomplete || !!state.close});
   return note;
@@ -238,4 +258,4 @@ function replaceBlock(originalText, parsedNote, index, newSource, newKey) {
   return text;
 }
 
-module.exports = {parseNote, replaceBlock};
+module.exports = {parseNote, replaceBlock, setProperty, setName, isDefaultName};

@@ -1,0 +1,37 @@
+.stc-root .stc-panel.stc-playlist-editor {width:min(100%,555px); height:min(100%,730px)}
+.stc-root .stc-playlist-editor .stc-panel-top {gap:4px}
+.stc-root .stc-playlist-editor .stc-panel-h {margin-right:auto; font-size:clamp(16px,4.9vw,20px)}
+.stc-root .stc-playlist-editor .stc-panel-top .stc-plain {margin-left:-9px}
+.stc-root .stc-playlist-editor .stc-warning:empty {display:none}
+.stc-root .stc-playlist-file {flex-shrink:0}
+.stc-root .stc-playlist-file .stc-hint {
+  text-align:left; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; margin:0;
+}
+.stc-root .stc-playlist-file input.stc-filter {margin-block:5px 9px}
+.stc-root .stc-playlist-editor .stc-entries {
+  overflow-x:hidden; overflow-anchor:none; flex:1; padding:0; isolation:isolate;
+}
+.stc-root .stc-playlist-editor .stc-entries .stc-hint {text-align:center; margin:20px 0}
+.stc-root .stc-playlist-row {
+  display:flex; align-items:center; border-top:1px solid var(--line); min-height:49px;
+  user-select:none; -webkit-user-select:none;
+}
+.stc-root .stc-playlist-row .stc-track {
+  min-width:0; padding:7px 4px; font-size:15px; line-height:1.28; font-weight:540;
+}
+.stc-root .stc-playlist-row .stc-row-no {text-align:right; margin-right:3px}
+.stc-root .stc-playlist-grip {
+  display:grid; place-items:center; align-self:stretch; width:36px; color:var(--muted);
+  cursor:grab; touch-action:none; -webkit-touch-callout:none; --icon-size:19px;
+}
+.stc-root .stc-playlist-row:only-child .stc-playlist-grip {opacity:.32; cursor:default; touch-action:auto}
+.stc-root .stc-playlist-row.stc-dragging {
+  position:relative; z-index:1; background:var(--soft); color:var(--accent);
+  border-color:transparent; border-radius:9px; box-shadow:0 4px 14px rgb(0 0 0 / .12);
+}
+.stc-root .stc-dragging .stc-playlist-grip {cursor:grabbing; color:var(--accent)}
+.stc-root .stc-playlist-row button.stc-button {padding-inline:5px; color:var(--accent)}
+.stc-root .stc-playlist-row button.stc-playlist-remove {color:var(--warn); --icon-size:18px}
+@media(max-width:600px) {
+  .stc-root .stc-panel.stc-playlist-editor {width:100%; height:min(94%,760px)}
+}
