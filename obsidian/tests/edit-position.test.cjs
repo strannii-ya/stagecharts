@@ -83,6 +83,38 @@ test('an empty score, a new cue, a new part and a return clearly identify the ta
   assert.equal(file.text,note(''));
 });
 
+test('a pending end slot keeps the return directive separate from its editable instructions',async t=>{
+  const src='[A] x2\nC | G\n[Бис] как A, 1-2\n!Стоп!\n!Конец!';
+  const {get,all,file,vault}=await setup(t,src);
+  const cues=()=>all('.be-chart [data-cue-index]').map(el=>el.textContent);
+  assert.deepEqual(cues(),['Стоп','Конец']);
+  await click('+ Такт');
+  assert.ok(get('.sc-insertion'));
+  assert.deepEqual(cues(),['Стоп','Конец']);
+  assert.equal(get('.sc-insertion').closest('.sc-part').querySelector('.sc-repeat').textContent,'×2');
+  await click(get('.be-chart [data-cue-index="0"]'));
+  const field=get('.stc-parts .stc-filter');
+  assert.equal(field.value,'Стоп');
+  assert.equal(get('.stce-target').textContent,'Стоп');
+  field.value='Тише';
+  await press('Применить','Сохранить');
+  assert.equal(vault.writes.length,1);
+  assert.equal(file.text,note(src.replace('Стоп','Тише')));
+});
+
+test('tapping the only cue after previewing and clearing an added chord still opens that cue',async t=>{
+  const src='[A]\nC\n[Бис] как A\n!Стоп!';
+  const {get,all,file,vault}=await setup(t,src);
+  await click('+ Такт');
+  await click('D',get('.be-keys'));
+  await click('Стереть символ');
+  await click(all('.be-chart .sc-cue').find(el=>el.textContent==='Стоп'));
+  assert.equal(get('.stc-parts .stc-filter').value,'Стоп');
+  await press('Отмена','Сохранить');
+  assert.equal(file.text,note(src));
+  assert.equal(vault.writes.length,0);
+});
+
 test('the active location follows movement, repeat selection, undo and the current cue or section',async t=>{
   const {get,file,all,selected}=await setup(t,'[A]\nC | D | G\n!Вместе!\n[B]\nAm');
   await press('Такт D','Такт','Переместить такт вправо');
@@ -96,6 +128,71 @@ test('the active location follows movement, repeat selection, undo and the curre
   assert.equal(get('.stce-target').textContent,'Вместе');
   await press('Отмена','Сохранить');
   assert.equal(file.text,note('[A]\nC | G | D\n!Вместе!\n[B]\nAm'));
+});
+
+test('Form highlights the pending copy in its new position and restores the bar pad on cancel',async t=>{
+  const src='[Куплет]\nC | D\n[Припев]\nEm | G';
+  const {get,all,file,vault}=await setup(t,src);
+  const marker=()=>get('.stce-target .sc-title')?.textContent;
+  await press('Такт D','Такт');
+  get('.be-chart').scrollTop=123;
+  await press('Форма','Изменить часть 1 · Куплет');
+  assert.ok(get('.stc-editor.stce-locating'));
+  assert.equal(marker(),'Куплет');
+  await click('Создать копию');
+  assert.equal(marker(),'Куплет 2');
+  await click('Переместить вниз · 2 · Куплет 2');
+  assert.deepEqual(all('.stce-form-preview .sc-title').map(el=>el.textContent),['Куплет','Припев','Куплет 2']);
+  assert.equal(marker(),'Куплет 2');
+  assert.equal(all('.stce-target').length,1);
+  await click('Отмена');
+  assert.equal(get('.stce-form-preview'),null);
+  assert.equal(get('.stce-locating'),null);
+  assert.equal(get('.be-chart').scrollTop,123);
+  assert.equal(get('.sc-selected').textContent,'D');
+  await press('Готово','Сохранить');
+  assert.equal(file.text,note(src));
+  assert.equal(vault.writes.length,0);
+});
+
+test('the preview in text mode points at the surviving section after a deletion, then commits once',async t=>{
+  const {get,file,vault}=await setup(t,'[A]\nC\n[B]\nG\n[C]\nAm');
+  await press('Текст','Форма','Изменить часть 2 · B','Удалить часть','Удалить');
+  assert.equal(get('.stce-form-preview .stce-target .sc-title').textContent,'C');
+  assert.equal(get('textarea').value,'[A]\nC\n[B]\nG\n[C]\nAm');
+  await click('Готово');
+  assert.equal(get('.stce-form-preview'),null);
+  assert.equal(get('.stce-preview .stce-target .sc-title').textContent,'C');
+  assert.equal(get('textarea').value,'[A]\nC\n[C]\nAm');
+  assert.equal(vault.writes.length,0);
+  await click('Сохранить');
+  assert.equal(file.text,note('[A]\nC\n[C]\nAm'));
+  assert.equal(vault.writes.length,1);
+});
+
+test('the highlighted cue stays visible as the available height changes, and observation ends on close',async t=>{
+  const win=document.defaultView;
+  let resize,stopped=false,observed;
+  win.ResizeObserver=class {
+    constructor(fn){resize=fn;}
+    observe(el){observed=el;}
+    disconnect(){stopped=true;}
+  };
+  t.after(()=>{delete win.ResizeObserver;});
+  const {get,file}=await setup(t,'[A]\nC\n!Стоп!');
+  await click(get('.be-chart .sc-cue'));
+  assert.equal(observed,get('.stce-work'));
+  const target=get('.stce-target');
+  let centered=false;
+  target.scrollIntoView=opts=>{centered=opts.block==='center';};
+  resize();
+  assert.ok(centered);
+  assert.equal(target.textContent,'Стоп');
+  await click('Отмена');
+  assert.ok(stopped);
+  assert.equal(get('.stce-target'),null);
+  assert.equal(get('.stce-locating'),null);
+  assert.equal(file.text,note('[A]\nC\n!Стоп!'));
 });
 
 test('closing via the top left X opens the actual song from a different folder, not the alias',async t=>{

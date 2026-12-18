@@ -14,11 +14,24 @@ function decorateEditor(score,prefs,open){
   }
 }
 
+// Compare the same occurrence of the same part, not the flat list of %
+// signs: copying an independent part or reordering two should stay silent.
+function repeatWarning(number,name,before,after){
+  if(!before?.length || before.length!==after?.length) return '';
+  const index=before.findIndex((value,i)=>value!==after[i]);
+  if(index<0) return '';
+  const describe=value=>value==='%' || value==='𝄎'?'нет предыдущего такта':'«'+value+'»';
+  return 'Проверьте знак повтора такта (%) в части № '+number+' «'+name+'». До правки — '+
+    describe(before[index])+', после — '+describe(after[index])+'.';
+}
+
 function openParts(root,prefs,source,index,done,reveal){
   const original=source, initial=Score.sectionLayout(source);
+  const initialRepeats=Score.sectionRepeatValues(source);
+  let repeats=initialRepeats;
   // Original indices identify repeat targets. Slots refer to the source at
   // the last join or split so moving a row back restores its exact spelling.
-  let order=initial.map((part,i)=>({original:i,ref:part.ref,slot:i}));
+  let order=initial.map((part,i)=>({original:i,ref:part.ref,slot:i,repeats:repeats[i]}));
   let nextId=initial.length;
   let grouped=source, details=initial, selected, cancelPage;
   const shade=element(root,'div','shade');
@@ -74,7 +87,7 @@ function openParts(root,prefs,source,index,done,reveal){
   function list(delta){
     const scroll=body.scrollTop;
     page('Форма');
-    reveal?.(order[selected]?.original);
+    reveal?.(selected,source);
     if(source!==original) top.prepend(action('Отмена',cancelPage,'plain'));
     const finish=source===original ? action('Закрыть',cancelPage)
       : action('Готово',()=>close({source},selected));
@@ -132,6 +145,9 @@ function openParts(root,prefs,source,index,done,reveal){
     const affected=details.find((part,i)=>order[i].ref!==order[part.ref]?.original);
     if(affected) error.textContent='Проверьте повтор «'+affected.name+'». Теперь '+
       (affected.ref==null?'перед ним нет части с нужными аккордами.':'он ссылается на часть № '+(affected.ref+1)+'.');
+    repeats=source===original?initialRepeats:Score.sectionRepeatValues(source);
+    const changed=repeats.map((values,i)=>repeatWarning(i+1,details[i].name,order[i].repeats,values));
+    error.textContent=[error.textContent,...changed].filter(Boolean).join(' ');
     body.scrollTop=scroll;
     (focus||finish).focus({preventScroll:true});
     focus?.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -178,7 +194,7 @@ function openParts(root,prefs,source,index,done,reveal){
     details=Score.sectionLayout(next);
     if(copy){
       const ref=order[details[i+1].ref]?.original;
-      order.splice(i+1,0,{original:nextId++,ref});
+      order.splice(i+1,0,{original:nextId++,ref,repeats:repeats[i]});
     }else order.splice(i,1);
     order.forEach((part,index)=>{part.slot=index;});
     source=grouped=next;
@@ -205,12 +221,17 @@ function openParts(root,prefs,source,index,done,reveal){
       element(body,'div','warning','Повтор № '+(j+1)+' «'+other.name+'» '+
         (ref===undefined?'останется без аккордов.':'будет брать аккорды из части № '+(ref+1)+' «'+after[ref].name+'».'));
     }
+    for(const [j,values] of Score.sectionRepeatValues(next).entries()){
+      const before=j<i?j:j+1;
+      const message=repeatWarning(before+1,after[j].name,repeats[before],values);
+      if(message) element(body,'div','warning',message);
+    }
     const remove=control(body,'part-remove','Удалить',()=>splice(next,i,false));
     remove.textContent='Удалить';
     stay.focus({preventScroll:true});
   }
   function form(i){
-    reveal?.(order[i]?.original);
+    reveal?.(i,source);
     const adding=!details.length;
     const part=details[i]||{name:'',cue:'',editableCue:'',effectiveTimes:1,times:1};
     page(adding?'Новая часть':'Часть '+(i+1));

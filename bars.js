@@ -157,16 +157,19 @@
       let value = preview?.value ?? src;
       const selected = selection();
       let insertOffset, onBar=pick;
-      if(insertAt && !preview){
-        // Render a temporary slot through the same line-wrapping and repeat
-        // layout as a real chord. This value never reaches commit or history.
+      if(insertAt?.newRow && !preview){
+        // An empty final row must not turn a return into a new definition.
+        insertOffset=src.length;
+        selected.push(insertOffset);
+      } else if(insertAt && !preview){
+        // Inline slots participate in line wrapping, repeats and endings.
         const {offset,prefix}=insertAt, spacer=prefix+'N.C.';
         insertOffset=offset+prefix.length;
         value=replace(src,offset,offset,spacer);
         selected.push(insertOffset);
         onBar=b=>pick({start:b.start>insertOffset?b.start-spacer.length:b.start});
       }
-      if (value.trim()) {
+      if (value.trim() || insertOffset != null) {
         S.render(chart,value,{fontSize:21,columns:4,...layout,selected,onBar,insertOffset});
       } else if(mode==='idle'){
         el(chart,'div','empty','Добавьте часть или начните с первого такта.');
@@ -234,7 +237,7 @@
         insertAt = {offset:barEnd(b), prefix:' | ',number:index+2};
       } else {
         const tail=S.sectionLayout(src).at(-1);
-        insertAt = {offset:src.length, prefix:newLine(src),number:bars.length+1,
+        insertAt = {offset:src.length, prefix:newLine(src),number:bars.length+1,newRow:true,
           replaces:tail?.ref!=null?tail.name:null};
       }
       mode = 'chords'; draw(); controls();

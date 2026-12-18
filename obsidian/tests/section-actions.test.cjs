@@ -231,3 +231,57 @@ test('confirming deletion of one of two identically named definitions does not a
   assert.equal(vault.writes.length,1);
   assert.equal(file.text,chart('[A]\nG\n[A]'));
 });
+
+test('deletion previews a changed % in the surviving part before confirmation, and cancellation clears it',async t=>{
+  const source='[A]\nC\n[B]\nF\n[C]\n% | G';
+  const {get,warning,vault,file}=await start(t,source);
+  const changed=/%.*«C».*«F».*«C»/;
+  await press('Форма',section(2,'B'),'Удалить часть');
+  assert.match(get('.stc-parts').textContent,/%.*№ 3 «C»/);
+  assert.match(get('.stc-parts').textContent,changed);
+  assert.equal(vault.writes.length,0);
+  await press('Отмена','Удалить часть','Удалить');
+  assert.match(warning(),/%.*№ 2 «C»/);
+  assert.match(warning(),changed);
+  await press('Отмена','Форма');
+  assert.equal(warning(),'');
+  await press('Закрыть','Сохранить');
+  assert.equal(file.text,chart(source));
+  assert.equal(vault.writes.length,0);
+});
+
+test('copy compares the performed % with its own source section, leaving relative notation intact',async t=>{
+  const source='[A]\nC\n[B]\n% | G';
+  const {warning,file}=await start(t,source);
+  await press('Форма',section(2,'B'),'Создать копию');
+  assert.match(warning(),/%.*«B 2».*«C».*«G»/);
+  await press('Готово','Сохранить');
+  assert.equal(file.text,chart(source+'\n[B 2]\n% | G'));
+});
+
+test('a sign in a sliced return follows the previous played bar after reordering and warns only while changed',async t=>{
+  const source='C\n[A]\nEm | 𝄎 | D\n[B]\nG\n[Бис] как A, 2-3';
+  const {warning}=await start(t,source);
+  await press('Форма','Переместить вверх · 3 · Бис');
+  assert.match(warning(),/%.*«Бис».*«G».*«D»/);
+  await click('Переместить вниз · 2 · Бис');
+  assert.equal(warning(),'');
+});
+
+test('deleting the only preceding measure warns about an orphaned repeat sign',async t=>{
+  const {get}=await start(t,'[A]\nC\n[B]\n𝄎 | D');
+  await press('Форма',section(1,'A'),'Удалить часть');
+  assert.match(get('.stc-parts').textContent,/%.*«B».*«C».*нет предыдущего такта/);
+});
+
+test('internal % signs keep their own chords across moves, copies and removals without false warnings',async t=>{
+  const {get,warning}=await start(t,'[A]\nC | %\n[B]\nG | 𝄎\n[C]\nG | %');
+  await press('Форма','Переместить вверх · 2 · B');
+  assert.equal(warning(),'');
+  await press(section(2,'A'),'Создать копию');
+  assert.equal(warning(),'');
+  await press(section(1,'B'),'Удалить часть');
+  assert.doesNotMatch(get('.stc-parts').textContent,/%/);
+  await click('Удалить');
+  assert.equal(warning(),'');
+});

@@ -146,23 +146,53 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
   }
   function editPart(index){
     if (dismissParts || busy || asking || bars?.flush()===false) return;
+    if (Number.isInteger(index?.cue) && Score.cues(current.source)[index.cue]===undefined) {
+      error.textContent='Пометка больше не найдена. Выберите её на листе ещё раз.';
+      return;
+    }
     rememberPosition();
     const from=doc.activeElement;
-    function reveal(target){
+    let draftSheet, draftSource, observer;
+    function centerMarker(){
+      if(!root.isConnected) return observer?.disconnect();
+      if(root.classList.contains('stce-locating'))
+        work.querySelector('.stce-target')?.scrollIntoView({block:'center',inline:'nearest'});
+    }
+    function reveal(target,source=current.source){
       work.querySelector('.stce-target')?.classList.remove('stce-target');
+      // Form changes are tentative until Done. Preview their actual order
+      // separately, preserving the underlying bar keyboard and undo history.
+      if(source!==current.source){
+        if(!draftSheet) draftSheet=add(work,'div','form-preview');
+        if(draftSource!==source) Score.render(draftSheet,source,{...layout,onCue:null});
+        draftSource=source;
+      }else if(draftSheet){
+        draftSheet.remove();
+        draftSheet=draftSource=null;
+      }
+      work.classList.toggle('stce-pending',!!draftSheet);
+      const sheet=draftSheet || work;
       const el=Number.isInteger(target?.cue)
-        ? work.querySelector('[data-cue-index="'+target.cue+'"]')
-        : work.querySelectorAll('.sc-title')[target]?.closest('.sc-heading');
+        ? sheet.querySelector('[data-cue-index="'+target.cue+'"]')
+        : sheet.querySelectorAll('.sc-title')[target]?.closest('.sc-heading');
       if(!el) return;
       el.classList.add('stce-target');
-      el.scrollIntoView({block:'nearest'});
+      if(body.inert){
+        root.classList.add('stce-locating');
+        doc.defaultView.requestAnimationFrame(centerMarker);
+      }else el.scrollIntoView({block:'nearest'});
     }
-    work.classList.add('stce-locating');
-    reveal(index);
     body.inert=true;
+    reveal(index);
+    const Observer=doc.defaultView.ResizeObserver;
+    if(Observer){
+      observer=new Observer(centerMarker);
+      observer.observe(work);
+    }
     dismissParts=openParts(root,parts.prefs,current.source,index,(patch,edited)=>{
       dismissParts=null;
-      work.classList.remove('stce-locating');
+      observer?.disconnect();
+      root.classList.remove('stce-locating');
       reveal();
       body.inert=false;
       if(patch){
@@ -172,7 +202,7 @@ function mountEditor(host, { source = '', key = '', title, keyLocked = false, la
         change(patch);
         draw();
         if (edited!==undefined) reveal(edited);
-      }
+      }else if(!input) work.querySelector('.be-chart').scrollTop=positions.bars;
       (from?.isConnected && body.contains(from)?from:sections).focus({preventScroll:true});
     },reveal);
   }

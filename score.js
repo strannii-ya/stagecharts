@@ -788,6 +788,12 @@
     const cols=Math.min(12,Math.max(1,Math.trunc(columns)||4));
     const parsed=parse(source);
     const chart=expanded?played(parsed):parsed;
+    // The final placeholder is visual only. Parsing a fictitious chord here
+    // would change the return's reference, pass count and cue indices.
+    if(onBar && !expanded && opts.insertOffset===source.length){
+      if(!chart.sections.length) chart.sections.push(heading('',''));
+      chart.sections.at(-1).items.push({type:'bar',line:Infinity,start:source.length,text:''});
+    }
     const score=document.createElement('div');
     score.className='sc-score'+(onBar?' sc-edit':'');
     score.style.setProperty('--sc-fs',Math.max(12,Math.min(96,Number(fontSize)||24))+'px');
@@ -893,14 +899,22 @@
     host.replaceChildren(score);
     return parsed.bars.map(barData);
   }
+  const resolvedRepeats=(source,sec)=>sec.items.filter(it=>
+    it.type==='bar' && /^(?:%|𝄎)$/.test(source.slice(it.start,it.end))).map(it=>it.text);
+  // Keep occurrences in their performed section, including repeats reached
+  // through an alias or a slice. The Form tracks these sections across edits.
+  function sectionRepeatValues(source){
+    if(!source.includes('%') && !source.includes('𝄎')) return [];
+    return played(parse(source)).sections.filter(sec=>sec.name).map(sec=>resolvedRepeats(source,sec));
+  }
   globalThis.Score=Object.freeze({
     render,transpose,normalizeKey,transposeKey,editSection,sectionLayout,joinSection,reorderSections,copySection,deleteSection,
     warnings:source=>parse(source).warnings, endingConflict:source=>parse(source).endingConflict,
     editCue,cues:source=>parse(source).cues.map(cue=>cueText(cue.text)),
     sections:source=>namedSections(source).map(sectionData),
     bars:source=>parse(source).bars.map(barData),
-    repeatValues:source=>played(parse(source)).sections.flatMap(sec=>sec.items.filter(it=>
-      it.type==='bar' && /^(?:%|𝄎)$/.test(source.slice(it.start,it.end))).map(it=>it.text)),
+    sectionRepeatValues,
+    repeatValues:source=>played(parse(source)).sections.flatMap(sec=>resolvedRepeats(source,sec)),
     expand:source=>played(parse(source)).sections.flatMap(sec=>sec.items.filter(it=>it.type==='bar').map(it=>it.text))
   });
 })();

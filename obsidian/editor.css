@@ -328,7 +328,34 @@
 .stc-root .stce-work {--stce-marker:var(--accent)}
 .stc-root .stce-work .stce-target {
   outline:2px solid var(--stce-marker); outline-offset:2px; border-radius:5px;
+  scroll-margin-block:8px;
 }
+/* Give the active line its own visible area, including with the phone
+   keyboard open. The inactive editor underneath retains its draft. */
+.stc-root .stc-editor.stce-locating :is(.stce-top,.stce-toolbar,.stce-error,.stce-left,.be-tray,.be-append-slot,.be-prompt-target),
+.stc-root .stc-editor .stce-work.stce-pending > :not(.stce-form-preview) {display:none}
+.stc-root .stc-editor.stce-locating .stce-preview {display:block;border:0}
+.stc-root .stc-editor .stce-form-preview {
+  min-width:0; min-height:0; flex:1 1 0; overflow:auto;
+  padding:16px clamp(8px,3cqw,24px) 26px; overscroll-behavior:contain;
+}
+.stc-root .stc-editor .stce-form-preview .sc-score {max-width:860px;margin:0 auto}
+.stc-root .stc-editor.stce-locating > .stc-shade {
+  position:relative; flex:none; width:clamp(340px,46%,455px); padding:0;
+  align-items:stretch; background:none;
+}
+.stc-root .stc-editor.stce-locating .stc-parts {
+  width:100%; min-width:0; border-radius:0; border-left:1px solid var(--line); box-shadow:none;
+}
+@media (max-width:719px) {
+  .stc-root .stc-editor.stce-locating {flex-direction:column}
+  .stc-root .stc-editor.stce-locating > .stc-shade {width:100%;max-height:72%}
+  .stc-root .stc-editor.stce-locating .stc-parts {
+    max-height:72cqh; padding:4px 12px 10px; border:1px solid var(--line);
+    border-bottom:0; border-radius:18px 18px 0 0;
+  }
+}
+.stc-root .stce-locating .sc-insertion {visibility:hidden}
 .stc-root .stce-locating .be-chart .sc-edit .sc-row > .sc-bar.sc-selected {
   background:none; box-shadow:none; outline:none;
 }
