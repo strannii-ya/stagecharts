@@ -324,9 +324,11 @@ To make this the folder's default order, rename the setlist to `Setlist.md`. Mak
 
 Stagecharts requires Obsidian 1.6.0 or later on desktop or mobile. When the plugin loads, it uses Russian if Obsidian is set to Russian and English otherwise. In either language, look for **Stagecharts** in the plugin list. Song names, cues and section headings stay as you wrote them.
 
-1. Put `main.js`, `manifest.json` and `styles.css` together in `.obsidian/plugins/stagecharts/` inside the vault. If you have an update ZIP, it already contains the `stagecharts` folder.
-2. Restart Obsidian, open **Settings → Community plugins** and enable **Stagecharts**.
-3. For an update, disable the plugin and replace only those three files. Keep `data.json` to retain settings and transpositions.
+1. Download `main.js`, `manifest.json` and `styles.css` from the [latest GitHub release](https://github.com/strannii-ya/stagecharts/releases/latest).
+2. Put all three files in `.obsidian/plugins/stagecharts/` inside your vault. If you have the update ZIP, it already contains the `stagecharts` folder.
+3. Restart Obsidian, open **Settings → Community plugins** and enable **Stagecharts**.
+
+To update, disable the plugin, replace only those three files and enable it again. Keep `data.json` to retain your settings and transpositions.
 
 ### Existing notes
 

@@ -16,7 +16,7 @@ bundle = OUTPUT / (NAME + ".zip")
 files = {f"stagecharts/{file}": BUILD / "stagecharts" / file
          for file in ("manifest.json", "main.js", "styles.css")}
 # Keep the guide's relative links intact, including the localized instructions.
-for asset in ("README.md", "obsidian/README.md", "docs/web-app.ru.md",
+for asset in ("LICENSE", "README.md", "obsidian/README.md", "docs/web-app.ru.md",
               "docs/community-listing.md", "docs/examples/Neon-Ferry.md",
               "docs/examples/Breakwater.md", "docs/examples/Harbor-Set.md",
               "docs/images/neon-ferry-text.png", "docs/images/neon-ferry-stage.png",

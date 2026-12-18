@@ -6,6 +6,7 @@ const read = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
 const dir = path.resolve(process.argv[2] || path.join(__dirname, 'build'), 'stagecharts');
 const manifestText=read('../manifest.json');
 const manifest = JSON.parse(manifestText);
+const license = read('../LICENSE').trimEnd();
 const js = ['i18n','fonts','appearance','palette','notation','songs','transposition','playlists','playlist-editor','parts','editor','stage','plugin'];
 const core = [
   "const globalThis = {stagechartsTranslate:require('./i18n').t};",
@@ -17,6 +18,7 @@ function wrap(name,code){
   return JSON.stringify('./'+name) + ': function(module,require){\n'+code+'\n}';
 }
 const bundle = [
+  '/*!\n'+license+'\n*/',
   "'use strict';",
   '// Stagecharts '+manifest.version+' · bundled offline. Only the Obsidian API is external.',
   'const stagechartsModules = {',
