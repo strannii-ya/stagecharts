@@ -59,31 +59,81 @@ test('Russian and English headings group by musical section, including numbered 
 
 test('section ink and warnings remain legible on paper, title tags, editor selections and controls',()=>{
   const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-  function tokens(text){
+  function tokens(text,theme){
+    const selector=theme==='light'?'.stc-root {':'[data-theme="'+theme+'"]';
+    const at=text.indexOf(selector);
+    assert.notEqual(at,-1,selector);
+    const start=text.indexOf('{',at);
+    text=text.slice(start,text.indexOf('}',start));
     return Object.fromEntries([...text.matchAll(/--([\w-]+):\s*#([\da-f]{6});/ig)].map(m=>[m[1],m[2]]));
   }
   function lum(hex){
     const vals=hex.match(/../g).map(s=>parseInt(s,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
     return vals[0]*.2126+vals[1]*.7152+vals[2]*.0722;
   }
-  const sets=read('palette.css').split('.theme-dark');
-  const schemes=read('stage.css').split('.theme-dark');
-  for (let i=0;i<2;i++){
-    const t=tokens(sets[i]), scheme=tokens(schemes[i]);
+  const palettes=read('palette.css'), schemes=read('stage.css');
+  for (const theme of ['light','dark','contrast']){
+    const t=tokens(palettes,theme), scheme=tokens(schemes,theme);
+    const other=tokens(palettes,theme==='light'?'dark':'light');
+    if(theme==='contrast'){
+      assert.equal(scheme.paper,'000000');
+      assert.equal(scheme.bg,'000000');
+      assert.equal(scheme.ink,'ffffff');
+    }else if(theme==='dark') assert.equal(scheme.paper,'101816');
     for (const id of Object.keys(swatches)){
       const surfaces=[scheme.paper,scheme.panel,scheme.bg,scheme.soft];
       const inks=id==='off' ? [scheme.ink,scheme.accent,scheme.muted,scheme.warn]
         : [scheme.ink,t[id+'-fg'],t['section-muted'],t['section-warn']];
       if(id!=='off'){
-        for(const suffix of ['-bg','-fg']) assert.notEqual(tokens(sets[1-i])[id+suffix],t[id+suffix]);
+        for(const suffix of ['-bg','-fg']) assert.notEqual(other[id+suffix],t[id+suffix]);
         surfaces.push(t[id+'-bg']);
       }
       for (const surface of surfaces) for(const token of inks){
         const bg=lum(surface), fg=lum(token), ratio=(Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05);
-        assert.ok(ratio>=4.5,[i,id,token,surface,ratio].join(' '));
+        assert.ok(ratio>=4.5,[theme,id,token,surface,ratio].join(' '));
       }
     }
   }
+});
+
+test('an unknown saved theme falls back to Auto in the reader and inline charts',async()=>{
+  const {plugin,a}=await load('song',{theme:'unknown'});
+  const inline=document.body.createDiv();
+  await plugin.fences.stagecharts(demo,inline,{sourcePath:a.path,addChild(){}});
+  assert.equal(root().dataset.theme,'auto');
+  assert.equal(inline.firstElementChild.dataset.theme,'auto');
+  await click('Тональность и вид');
+  assert.equal(btn('Авто').getAttribute('aria-pressed'),'true');
+});
+
+test('Contrast previews independently of Dark and survives layout reset, reload and editing',async()=>{
+  const {plugin,a,vault}=await load('song',{theme:'dark',partColors:{verse:'peach'}});
+  const inline=document.body.createDiv();
+  await plugin.fences.stagecharts(demo,inline,{sourcePath:a.path,addChild(){}});
+  assert.equal(inline.firstElementChild.dataset.theme,'dark');
+  await click('Тональность и вид');
+  const themes={Авто:'auto',Светлая:'light',Тёмная:'dark',Контрастная:'contrast'};
+  for(const name of ['Контрастная','Тёмная','Светлая','Авто','Контрастная']){
+    await click(name);
+    assert.equal(root().dataset.theme,themes[name]);
+    for(const label of Object.keys(themes)) assert.equal(btn(label).getAttribute('aria-pressed'),String(label===name));
+    assert.equal(color(preview().querySelector('.sc-part')),'peach');
+  }
+  await click('Вернуть стандартный вид');
+  assert.equal(btn('Контрастная').getAttribute('aria-pressed'),'true');
+  await click('Готово');await plugin.jobs;
+  assert.equal(inline.firstElementChild.dataset.theme,'contrast');
+  const saved=plugin.saved.at(-1);
+  assert.equal(saved.theme,'contrast');
+  assert.deepEqual(saved.partColors,{verse:'peach'});
+  await click('Выйти');plugin.unload();
+  const next=await load('song',saved);
+  assert.equal(root().dataset.theme,'contrast');
+  for(const action of ['Скрыть управление','Показать управление','Редактировать','Текст']){
+    await click(action);
+    assert.equal(root().dataset.theme,'contrast');
+  }
+  assert.equal(vault.writes.length+next.vault.writes.length,0);
 });
 
 test('immediate row spacing preview, limits, persistent settings and both editors',async()=>{

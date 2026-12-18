@@ -233,7 +233,7 @@ Outside a setlist, a song has a separate transposition that applies whether you 
 | Chord font | System, Avenir Next, Georgia, Menlo or DIN Condensed. The device substitutes a local font if needed. |
 | Chord alignment, Bars per row | Center or left-align chords. Choose 2, 3, 4, 6 or 8 bars per row. If the chords shrink or wrap in a crowded bar, try fewer bars per row. |
 | Color sections, Section colors | Turn coloring off for a monochrome chart. Otherwise, assign one of eight colors or **No color** to each recognized section type across songs. You can restore a type's default color. |
-| Theme | Auto follows Obsidian. Light and Dark work independently of the app theme. |
+| Theme | Auto follows Obsidian. Choose Light, Dark or **Contrast** to keep a fixed theme. Contrast uses a pure black background (`#000000`). Turn off **Color sections** for white chords on black. |
 | Page turn distance | Choose how far each tap scrolls, from 50% to 100% of the reading area. |
 
 Numbered verses share a color. Stagecharts also recognizes intros, pre-choruses, choruses, bridges, interludes, solos, breaks, outros and sections labeled A through D. Unrecognized headings stay neutral.

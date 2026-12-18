@@ -1,7 +1,7 @@
 {
   "id": "stagecharts",
   "name": "Stagecharts",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "minAppVersion": "1.6.0",
   "description": "Write chord charts in Markdown, build setlists and use stage mode for easy reading.",
   "author": "strannii-ya",

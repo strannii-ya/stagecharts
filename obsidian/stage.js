@@ -7,7 +7,7 @@ const {Transpositions}=require('./transposition');
 const {playlistDraft,canEditList}=require('./playlists');
 const {mountPlaylistEditor}=require('./playlist-editor');
 const {mountEditor} = require('./editor');
-const {viewSettings,applyRowLines,decorate,groups,groupColor,tint} = require('./appearance');
+const {themes,viewSettings,applyRowLines,decorate,groups,groupColor,tint} = require('./appearance');
 const {palettePanel,control} = require('./palette');
 const {fontPicker} = require('./fonts');
 
@@ -15,7 +15,6 @@ const pretty = s => s.replace('#','♯').replace('b','♭');
 const delta = n => n>0?'+'+n:String(n).replace('-','−');
 const clamp=(n,min,max,def)=>Number.isInteger(n)?Math.min(max,Math.max(min,n)):def;
 const pageStep=n=>clamp(n,50,100,80);
-const themes=['auto','light','dark'];
 // A set-list alias may shorten the title while the file still names the artist.
 function trackHeading(track){
   const pair=/^(.+?)\s+[—–-]\s+(.+)$/;
@@ -117,7 +116,7 @@ class Stage extends Modal {
     this.pageStep=pageStep(d.pageStep);
     this.suppressClickUntil=0;
     this.pageFrame=null;
-    this.theme=themes.includes(d.theme)?d.theme:'auto';
+    this.theme=d.theme;
     this.expanded=d.expanded===true;
     this.transpositions=new Transpositions(d);
     this.focusMode=false;
@@ -673,11 +672,12 @@ class Stage extends Modal {
       const bs=choices.map(([value,name])=>button(strip,name,null,()=>{change(value);refresh();preview();}));
       function refresh(){bs.forEach((b,i)=>b.setAttribute('aria-pressed',String(choices[i][0]===get())));}
       refresh();redraw.push(refresh);
+      return strip;
     };
     segments(t('Аккорды в такте','Chord alignment'),[['center',t('По центру','Center')],['left',t('Слева','Left')]],()=>this.chordAlign,value=>this.chordAlign=value);
     segments(t('Тактов в строке','Bars per row'),[2,3,4,6,8].map(n=>[n,String(n)]),()=>this.cols,n=>this.cols=n);
     segments(t('Повторы','Repeats'),[[false,t('Знаки','Repeat signs')],[true,t('Развернуть','Expand')]],()=>this.expanded,n=>this.expanded=n);
-    segments(t('Тема','Theme'),[['auto',t('Авто','Auto')],['light',t('Светлая','Light')],['dark',t('Тёмная','Dark')]],()=>this.theme,n=>this.theme=n);
+    segments(t('Тема','Theme'),themes,()=>this.theme,n=>this.theme=n).classList.add('stc-theme-choices');
     const page=range('page',t('Шаг перелистывания','Page turn distance'),50,this.pageStep,t('По тапу в полноэкранном режиме','Tap to turn pages in full screen'));
     const showStep=()=>{
       page.amount.textContent=this.pageStep+'%';

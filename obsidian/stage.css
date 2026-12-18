@@ -13,12 +13,22 @@
   -webkit-text-size-adjust:100%;
   -webkit-tap-highlight-color:transparent;
 }
-.theme-dark .stc-root:not([data-theme="light"]),
+.theme-dark .stc-root[data-theme="auto"],
 .stc-root[data-theme="dark"] {
   color-scheme:dark;
   --paper:#101816; --bg:#101816; --ink:#f6f6ec; --panel:#1b2522;
   --muted:#aac0b6; --line:#344641; --soft:#233f37; --warn:#ff9969;
   --accent:#80dfbf; --accent-ink:#11251f;
+}
+.stc-root[data-theme="contrast"] {
+  color-scheme:dark;
+  --paper:#000000; --bg:#000000; --ink:#ffffff; --panel:#121212;
+  --muted:#d0d0d0; --line:#555555; --soft:#242424; --warn:#ffab80;
+  --accent:#93f5d2; --accent-ink:#000000;
+}
+.stc-root[data-theme="contrast"] .stc-shade {background:rgb(0 0 0 / .6)}
+.stc-root[data-theme="contrast"] .stc-choices button.stc-button[aria-pressed=true] {
+  background:var(--accent); color:var(--accent-ink);
 }
 .modal-container.stc-container .modal.stc-modal {
   width:100%; max-width:none; height:100%; max-height:none; min-height:0;
@@ -206,6 +216,8 @@
 .stc-root .stc-adjust .stc-value {min-width:55px; font-size:19px; text-align:center; color:var(--accent); font-variant-numeric:tabular-nums}
 .stc-root .stc-choices button.stc-button {min-width:34px;min-height:38px; padding:6px 9px;font-size:14px; color:var(--muted)}
 .stc-root .stc-choices button[aria-pressed=true] {background:var(--panel); color:var(--accent);font-weight:660; box-shadow:0 1px 3px rgb(10 20 15 / .08)}
+.stc-root .stc-theme-choices {max-width:100%;flex-wrap:wrap}
+.stc-root .stc-theme-choices button.stc-button {flex:1 0 auto}
 .stc-root button.stc-reset-view {width:100%; color:var(--accent); margin:4px 0}
 .stc-root button.stc-source {width:100%;background:var(--soft);color:var(--accent);margin-top:4px}
 .stc-root.stc-inline {margin-block:1em; background:var(--paper); padding:16px; border-radius:15px;border:1px solid var(--line)}
@@ -232,6 +244,9 @@
 @media(max-width:380px){
   .stc-root .stc-choices button.stc-button {min-width:30px; padding-inline:6px}
   .stc-root .stc-option-label {font-size:14px}
+}
+@media(max-width:350px){
+  .stc-root .stc-theme-choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex-basis:100%}
 }
 @media(max-height:510px){
   .stc-root .stc-header,.stc-root .stc-footer {padding-block:1px}

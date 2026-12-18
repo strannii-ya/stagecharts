@@ -5,7 +5,7 @@ const {Score} = require('./core');
 const {isMarkdown,loadSet,readSong} = require('./songs');
 const {Stage} = require('./stage');
 const {parseNote,setName}=require('./notation');
-const {decorate,viewSettings}=require('./appearance');
+const {decorate,viewSettings,validTheme}=require('./appearance');
 
 const stale=()=>Error(t('Предпросмотр устарел или блок не удалось определить. Откройте заметку заново и выберите нужную цифровку.','The preview is out of date or the chart could not be identified. Reopen the note and select the chart again.'));
 const normalized=text=>text.replace(/\r\n?/g,'\n');
@@ -21,7 +21,7 @@ module.exports = class Stagecharts extends Plugin {
     const loading=this.request;
     const saved=(await this.loadData()) || {};
     if (loading!==this.request) return;
-    this.data={...saved,...viewSettings(saved,document.body.classList.contains('theme-dark'))};
+    this.data={...saved,theme:validTheme(saved.theme),...viewSettings(saved,document.body.classList.contains('theme-dark'))};
     delete this.data.rowLines;
     delete this.data.rowLineColor;
     this.jobs = Promise.resolve();
@@ -107,7 +107,7 @@ module.exports = class Stagecharts extends Plugin {
       const origin={text,source:normalized(source)};
       const launch=(mode,initial)=>this.launch(file,mode,line,origin,initial);
       const paint=()=>{
-        wrap.dataset.theme=this.data.theme||'auto';
+        wrap.dataset.theme=this.data.theme;
         Score.render(host,source,{fontSize:this.data.size,columns:this.data.cols,key:meta?.key||'',
           onCue:file?cue=>launch('edit',{cue}):null,
           decorate:score=>decorate(score,this.data)});

@@ -149,6 +149,7 @@
 .stc-root .stc-editor .stce-left {padding:8px 10px 10px;gap:8px}
 .stc-root .stc-editor .stce-keys {display:grid;grid-template-columns:repeat(10, minmax(0, 1fr));gap:4px}
 .stc-root .stc-editor button.stce-token {padding:0;font-family:var(--font-monospace, monospace);background:var(--soft);border-radius:7px;font-size:15px}
+.stc-root[data-theme="contrast"] .stc-editor textarea.stce-input {background:var(--paper)}
 .stc-root .stc-editor textarea.stce-input {
   flex:1 1 0;
   width:100%;

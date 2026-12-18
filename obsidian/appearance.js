@@ -2,7 +2,13 @@
 const {t}=require('./i18n');
 const {applyChordFont,validFont}=require('./fonts');
 
-// Identifiers are saved instead of literal CSS. Both themes use the same choices.
+const themes=[
+  ['auto',t('Авто','Auto')],['light',t('Светлая','Light')],
+  ['dark',t('Тёмная','Dark')],['contrast',t('Контрастная','Contrast')]
+];
+const validTheme=value=>themes.some(([id])=>id===value)?value:'auto';
+
+// Identifiers are saved instead of literal CSS. All themes use the same choices.
 const swatches=Object.freeze({
   sky:t('Голубой','Sky'), rose:t('Розовый','Rose'), mint:t('Мятный','Mint'), lilac:t('Сиреневый','Lilac'),
   peach:t('Персиковый','Peach'), sand:t('Песочный','Sand'), leaf:t('Фисташковый','Pistachio'), mist:t('Серый','Gray'),
@@ -41,7 +47,7 @@ function lineTransparency(prefs,systemDark){
   // Match the old solid grays against the current paper once on upgrade.
   if(prefs.rowLines!==true) return prefs.rowLines===false?100:93;
   if(prefs.rowLineColor==='contrast') return 0;
-  const dark=prefs.theme==='dark' || (prefs.theme!=='light' && systemDark);
+  const dark=prefs.theme==='dark' || prefs.theme==='contrast' || (prefs.theme!=='light' && systemDark);
   return prefs.rowLineColor==='dark' ? (dark?72:35) : (dark?24:79);
 }
 function applyRowLines(score,transparency){
@@ -121,4 +127,4 @@ function decorate(score,prefs,openSection){
     }
   });
 }
-module.exports={viewSettings,swatches,groups,groupFor,gap,typography,chordAlign,lineTransparency,applyRowLines,groupColor,chooseColor,tint,decorate};
+module.exports={themes,validTheme,viewSettings,swatches,groups,groupFor,gap,typography,chordAlign,lineTransparency,applyRowLines,groupColor,chooseColor,tint,decorate};

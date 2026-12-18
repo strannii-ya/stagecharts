@@ -108,7 +108,7 @@ test('legacy line settings migrate once and preserve the relative grays in each 
     await click('Выйти');
     return value;
   }
-  for(const theme of ['light','dark']){
+  for(const theme of ['light','dark','contrast']){
     assert.equal(await migrate(theme,false,'contrast'),100);
     assert.equal(await migrate(theme,true,'contrast'),0);
     const light=await migrate(theme,true,'light'),dark=await migrate(theme,true,'dark');

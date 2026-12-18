@@ -36,7 +36,11 @@ test('English key and appearance settings include the preview, controls and scre
   }
   await click('Up one semitone');
   assert.match(panel.textContent,/Original key Em · \+1 semitone(?!s)/);
-  await press('Up one semitone','Increase chord size','Center','Dark','Expand');
+  await press('Up one semitone','Increase chord size','Center','Contrast');
+  assert.equal(plugin.active.contentEl.dataset.theme,'contrast');
+  assert.equal(btn('Contrast').getAttribute('aria-pressed'),'true');
+  await press('Dark','Expand');
+  assert.equal(btn('Contrast').getAttribute('aria-pressed'),'false');
   assert.match(panel.textContent,/Original key Em · \+2 semitones/);
   assert.equal(get('.stc-paper .sc-chord').textContent,'F♯m');
   assert.equal(get('.stc-page-slider').getAttribute('aria-valuetext'),'80% of the screen');

@@ -12,8 +12,9 @@
   --section-warn:#9b3118;
   --stc-contrast-line:#000;
 }
-.theme-dark .stc-root:not([data-theme="light"]),
-.stc-root[data-theme="dark"] {
+.theme-dark .stc-root[data-theme="auto"],
+.stc-root[data-theme="dark"],
+.stc-root[data-theme="contrast"] {
   --sky-bg:#1e3348;   --sky-fg:#add7ff;
   --rose-bg:#432633;  --rose-fg:#ffb5ce;
   --mint-bg:#183932;  --mint-fg:#9de5d1;
