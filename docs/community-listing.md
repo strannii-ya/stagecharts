@@ -17,4 +17,4 @@ Turn pages in long charts with a tap. In full screen, tap the lower half to move
 
 1. [Follow the whole song on one screen](images/neon-ferry-stage.png) (900 × 1600)
 2. [Edit the first ending with the chord keypad](images/neon-ferry-bars.png) (900 × 1600)
-3. [Take the song up a whole step and adjust the stage view](images/key-and-appearance.png) (900 × 1600)
+3. [See the default settings for Neon Ferry in Em](images/key-and-appearance.png) (900 × 1600)

@@ -68,7 +68,7 @@ Choose **Edit** under a chart or tap the pencil in stage view. **Bars** and **Te
 
 | Full screen | Bars | Key and appearance |
 | --- | --- | --- |
-| ![The complete song on a phone, including two endings, a one-line return and a half-time bridge](docs/images/neon-ferry-stage.png) | ![Bar 7 selected in the first ending with the chord keypad open](docs/images/neon-ferry-bars.png) | ![The settings panel with the stage key raised from Em to F-sharp minor, a live preview and dark theme selected](docs/images/key-and-appearance.png) |
+| ![The complete song on a phone, including two endings, a one-line return and a half-time bridge](docs/images/neon-ferry-stage.png) | ![Bar 7 selected in the first ending with the chord keypad open](docs/images/neon-ferry-bars.png) | ![Neon Ferry in Em with the default settings. Chord font is set to Menlo, alignment to Left and theme to Auto.](docs/images/key-and-appearance.png) |
 
 ### Bars
 
