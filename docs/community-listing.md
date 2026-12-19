@@ -6,7 +6,7 @@ Write chord charts in Markdown, build setlists and use stage mode for easy readi
 
 ## Long description
 
-Turn pages in long charts with a tap. In full screen, tap the lower half to move forward or the upper half to go back. Swipe to change songs. Type chords or use the keypad. Show repeat signs and alternate endings, or expand the chart to read every bar in playing order. Transpose songs for each setlist without changing the original charts. Works offline on desktop and mobile.
+Turn plain text into chord charts you can read at a glance on stage. Color-coded sections help you keep your place. Tap to turn the page or swipe to the next song in your set.
 
 ## Desktop screenshots
 
